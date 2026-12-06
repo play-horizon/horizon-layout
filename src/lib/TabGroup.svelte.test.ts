@@ -272,6 +272,12 @@ describe('tab groups', () => {
 		focus.mockRestore();
 	});
 
+	it('give each tab title its own text as `data-text`, which keeps its width when active', () => {
+		renderGroup();
+		const title = screen.getByRole('tab', { name: 'Title of c' });
+		expect(title.getAttribute('data-text')).toBe('Title of c');
+	});
+
 	it('move the active descendant with the keys pressed in the tab list', async () => {
 		renderGroup();
 		const tabList = screen.getByRole('tablist');

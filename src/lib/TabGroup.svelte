@@ -289,6 +289,7 @@ Internal to HorizonLayout, rendered by LayoutNode for a docked group and by Floa
 							role="tab"
 							id={tabElementId(index)}
 							class="{baseClass}__tab-title"
+							data-text={tab?.title}
 							aria-selected={isActive}
 							aria-controls={isActive ? panelId : undefined}>{tab?.title}</span
 						>
