@@ -241,6 +241,37 @@ describe('tab groups', () => {
 		boxes.mockRestore();
 	});
 
+	it('take the focus from a press, a drag or a drop without a ring, from a key with one, and leave a click with no press to the browser', async () => {
+		// jsdom matches no `:focus-visible`: what the browser is told is checked instead.
+		const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+		renderLayout(twoPanes());
+		const [first, second] = screen.getAllByRole('tablist');
+
+		await fireEvent.click(screen.getByRole('tab', { name: 'Title of b' }), { detail: 1 });
+		expect(focus.mock.contexts.at(-1)).toBe(first);
+		expect(focus.mock.calls.at(-1)).toEqual([{ preventScroll: true, focusVisible: false }]);
+		// A click with no press, as a screen reader sends: the browser decides.
+		await fireEvent.click(screen.getByRole('tab', { name: 'Title of a' }), { detail: 0 });
+		expect(focus.mock.calls.at(-1)).toEqual([{ preventScroll: true }]);
+
+		await startDrag(screen.getByRole('tab', { name: 'Title of a' }));
+		expect(focus.mock.calls.at(-1)).toEqual([{ preventScroll: true, focusVisible: false }]);
+		await fireEvent.dragEnd(window);
+		await tick();
+		expect(focus.mock.contexts.at(-1)).toBe(screen.getAllByRole('tablist')[0]);
+		expect(focus.mock.calls.at(-1)).toEqual([{ focusVisible: false }]);
+
+		await fireEvent.keyDown(screen.getAllByRole('tablist')[0]!, {
+			key: 'ArrowRight',
+			ctrlKey: true
+		});
+		await tick();
+		await tick();
+		expect(focus.mock.contexts.at(-1)).toBe(second);
+		expect(focus.mock.calls.at(-1)).toEqual([{ focusVisible: true }]);
+		focus.mockRestore();
+	});
+
 	it('move the active descendant with the keys pressed in the tab list', async () => {
 		renderGroup();
 		const tabList = screen.getByRole('tablist');

@@ -82,7 +82,13 @@ Internal to HorizonLayout, rendered by LayoutNode for a docked group and by Floa
 		) {
 			return;
 		}
-		tabListElement?.focus({ preventScroll: true });
+		// Browsers draw a ring on an element focused by script as if by the keyboard: a press says
+		// not to. A click with no press (`detail` 0: a screen reader activating the tab, a script)
+		// leaves the browser to decide.
+		tabListElement?.focus({
+			preventScroll: true,
+			...(event.detail === 0 ? {} : { focusVisible: false })
+		});
 	}
 
 	function handleKeyDown(event: KeyboardEvent) {
@@ -129,7 +135,7 @@ Internal to HorizonLayout, rendered by LayoutNode for a docked group and by Floa
 		// the pointer as the drag starts. The focus event fires within focus().
 		isRevealOnFocus = false;
 		try {
-			tabListElement?.focus({ preventScroll: true });
+			tabListElement?.focus({ preventScroll: true, focusVisible: false });
 		} finally {
 			isRevealOnFocus = true;
 		}
