@@ -773,9 +773,11 @@ lifecycle.
 		};
 	}
 
-	// Focuses the tab list of `group` once the change that put a tab there is rendered.
-	function focusTabGroup(group: TabGroupConfig) {
-		void tick().then(() => tabLists.get(group)?.focus());
+	// Focuses the tab list of `group` once the change that put a tab there is rendered. After a
+	// drag, `focusVisible` is false: browsers draw a ring on an element focused by script as if
+	// by the keyboard, and a drop is the pointer's.
+	function focusTabGroup(group: TabGroupConfig, focusVisible = true) {
+		void tick().then(() => tabLists.get(group)?.focus({ focusVisible }));
 	}
 
 	// Floating groups are rendered in the order they first appeared, and stacked by their place in
@@ -950,7 +952,7 @@ lifecycle.
 		// focus is still the layout's (or nowhere): an app's own drop target, outside, that took
 		// the tab may have focused one of its fields.
 		const holder = findTabGroup(internalConfig!, tabId);
-		if (holder && isFocusOurs()) focusTabGroup(holder);
+		if (holder && isFocusOurs()) focusTabGroup(holder, false);
 	}
 
 	const POPOUT_BLOCKED_TIMEOUT_MS = 500;
