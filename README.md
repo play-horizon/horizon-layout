@@ -213,6 +213,9 @@ const keyboardControls: KeyboardControls = {
 `hideTabBar` never hides a floating group's tab bar: it is what moves the group. `minWidthRatio`
 and `minHeightRatio` are taken at the precision split points are stored with (4 decimals).
 
+The component also has a function, reached through `bind:this`: `focusView(id)` gives the focus
+to a view's tab group (see [Maximized view](#maximized-view)).
+
 ---
 
 ## Translations
@@ -657,4 +660,26 @@ While a view is maximized, HorizonLayout renders only that view, so the tab-grou
 		Restore layout
 	</button>
 {/if}
+```
+
+The button disappears with the maximized view, so its focus would fall to the page: give it to
+the restored view with `focusView`, a function of the component, through `bind:this`.
+`focusView(id)` makes the view its group's active tab and focuses the group's tab list once the
+layout is rendered. It resolves with whether the focus moved. It changes nothing while a view is
+still maximized, when no docked or floating group holds the view, or when a docked group shows no
+tab bar (`hideTabBar`; a floating group always shows one); when the browser refuses the focus (an
+inert or hidden layout), the view still becomes its group's active tab:
+
+```svelte
+<script lang="ts">
+	let layout: ReturnType<typeof HorizonLayout>;
+
+	async function restore() {
+		const view = config.maximizedView;
+		config.maximizedView = undefined;
+		if (view !== undefined) await layout.focusView(view);
+	}
+</script>
+
+<HorizonLayout bind:this={layout} bind:config {views} />
 ```

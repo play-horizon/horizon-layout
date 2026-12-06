@@ -5,7 +5,8 @@ opens its popout windows with `PopoutContent`, styled like the page by `mirrorPa
 validated copy of the bound `config`, written back after every change the user makes (held back
 while a tab is dragged), and owns what spans groups: dragging tabs, the built-in keyboard controls
 and the moves between groups they make, focus following a moved tab, and the popout windows'
-lifecycle.
+lifecycle. Its `focusView` function, reached through `bind:this`, gives the focus to a view's tab
+group.
 -->
 <script lang="ts">
 	import { mount, onDestroy, tick, unmount, untrack, type Snippet } from 'svelte';
@@ -778,6 +779,33 @@ lifecycle.
 	// by the keyboard, and a drop is the pointer's.
 	function focusTabGroup(group: TabGroupConfig, focusVisible = true) {
 		void tick().then(() => tabLists.get(group)?.focus({ focusVisible }));
+	}
+
+	/**
+	 * Shows the view `id` in its tab group (makes it the group's active tab) and moves the focus to
+	 * the group's tab list, once the layout is rendered: the way an app gives the keyboard back to a
+	 * view, such as when it leaves a maximized view. Resolves with whether the focus moved. It
+	 * changes nothing while a view is maximized, when no docked or floating group holds the view,
+	 * or when a docked group shows no tab bar (`hideTabBar`); when the browser refuses the focus
+	 * (an inert or hidden layout), the view still becomes its group's active tab.
+	 *
+	 * @example
+	 * let layout: ReturnType<typeof HorizonLayout>;
+	 * // <HorizonLayout bind:this={layout} … />
+	 * config.maximizedView = undefined;
+	 * await layout.focusView('scene');
+	 */
+	export async function focusView(id: Id): Promise<boolean> {
+		await tick();
+		if (!internalConfig || internalConfig.maximizedView !== undefined) return false;
+		const group = findTabGroup(internalConfig, id);
+		if (!group || !tabLists.has(group)) return false;
+		group.activeTabIndex = group.tabs.indexOf(id);
+		await tick();
+		const tabList = tabLists.get(group);
+		if (!tabList) return false;
+		tabList.focus();
+		return (tabList.getRootNode() as Document | ShadowRoot).activeElement === tabList;
 	}
 
 	// Floating groups are rendered in the order they first appeared, and stacked by their place in

@@ -3,7 +3,7 @@
  * renders (and how the default theme draws a maximized view), its accessible names (English by
  * default, or the translations passed), how it applies config changes and rejects invalid ones,
  * and its built-in keyboard controls on docked tab groups and split handles, focus following
- * moved tabs.
+ * moved tabs, and `focusView`, which gives the focus to a view's tab group.
  * @module
  */
 import { fireEvent, render, screen } from '@testing-library/svelte';
@@ -741,5 +741,114 @@ describe('validation on the inputs it reads', () => {
 		flushSync();
 		expect(screen.queryByRole('tablist')).toBeNull();
 		expect(error).toHaveBeenCalledWith('HorizonLayout: maxDepth must be an integer of at least 1');
+	});
+});
+
+describe('focusView', () => {
+	/** Renders the layout with three views in two panes, its config held in `$state`. */
+	function renderForFocus(config: LayoutConfig = twoPanes(), hideTabBar = false) {
+		const snippet = createRawSnippet(() => ({ render: () => '<p>Body</p>' }));
+		const views = new SvelteMap<Id, View>(
+			['a', 'b', 'c', 'd'].map((id) => [id, { title: `Title of ${id}`, snippet }])
+		);
+		const state = $state({ config });
+		const { component } = render(HorizonLayout, {
+			props: {
+				get config() {
+					return state.config;
+				},
+				set config(value) {
+					state.config = value;
+				},
+				views,
+				hideTabBar
+			}
+		});
+		return { state, component };
+	}
+
+	it('makes the view its group’s active tab and focuses the group’s tab list', async () => {
+		const { state, component } = renderForFocus();
+		expect(await component.focusView('b')).toBe(true);
+		const [first] = screen.getAllByRole('tablist');
+		expect(document.activeElement).toBe(first);
+		expect((state.config.root as SplitConfig).views[0]).toEqual({
+			tabs: ['a', 'b'],
+			activeTabIndex: 1
+		});
+		expect(first!.getAttribute('aria-activedescendant')).toBe(
+			screen.getByRole('tab', { name: 'Title of b' }).id
+		);
+	});
+
+	it('focuses the restored view in the turn its maximized view is cleared', async () => {
+		const { state, component } = renderForFocus({ ...twoPanes(), maximizedView: 'b' });
+		expect(screen.queryAllByRole('tablist')).toHaveLength(0);
+		state.config = { ...state.config, maximizedView: undefined };
+		expect(await component.focusView('b')).toBe(true);
+		expect(document.activeElement).toBe(screen.getAllByRole('tablist')[0]);
+		expect((state.config.root as SplitConfig).views[0]).toEqual({
+			tabs: ['a', 'b'],
+			activeTabIndex: 1
+		});
+	});
+
+	it('changes nothing while a view is maximized', async () => {
+		const { state, component } = renderForFocus({ ...twoPanes(), maximizedView: 'c' });
+		expect(await component.focusView('b')).toBe(false);
+		expect((state.config.root as SplitConfig).views[0]).toEqual({
+			tabs: ['a', 'b'],
+			activeTabIndex: 0
+		});
+	});
+
+	it('focuses a floating group’s tab list', async () => {
+		const { component } = renderForFocus({
+			...twoPanes(),
+			floating: [
+				{ tabs: ['d'], activeTabIndex: 0, rect: { x: 20, y: 20, width: 200, height: 150 } }
+			]
+		});
+		expect(await component.focusView('d')).toBe(true);
+		const floating = screen.getByRole('dialog');
+		expect(floating.contains(document.activeElement)).toBe(true);
+		expect(document.activeElement?.getAttribute('role')).toBe('tablist');
+	});
+
+	it('leaves the focus where it is for a view no group holds', async () => {
+		const field = document.createElement('input');
+		document.body.append(field);
+		try {
+			field.focus();
+			const { component } = renderForFocus();
+			expect(await component.focusView('e')).toBe(false);
+			expect(document.activeElement).toBe(field);
+		} finally {
+			field.remove();
+		}
+	});
+
+	it('changes nothing while the docked tab bar is hidden', async () => {
+		const { state, component } = renderForFocus(twoPanes(), true);
+		expect(await component.focusView('b')).toBe(false);
+		expect(document.activeElement).toBe(document.body);
+		expect((state.config.root as SplitConfig).views[0]).toEqual({
+			tabs: ['a', 'b'],
+			activeTabIndex: 0
+		});
+	});
+
+	it('answers false when the browser refuses the focus, the view shown all the same', async () => {
+		const focus = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(() => {});
+		try {
+			const { state, component } = renderForFocus();
+			expect(await component.focusView('b')).toBe(false);
+			expect((state.config.root as SplitConfig).views[0]).toEqual({
+				tabs: ['a', 'b'],
+				activeTabIndex: 1
+			});
+		} finally {
+			focus.mockRestore();
+		}
 	});
 });
