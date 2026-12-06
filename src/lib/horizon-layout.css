@@ -304,6 +304,17 @@
 	letter-spacing: 0.01em;
 }
 
+/* A hidden copy of the title in the active tab's weight, with no height: a tab keeps its width
+   as it becomes active. Its empty alternative text keeps it out of the tab's name. */
+.horizon-layout-tabgroup__tab-title::after {
+	content: attr(data-text) / '';
+	display: block;
+	height: 0;
+	overflow: hidden;
+	visibility: hidden;
+	font-weight: 500;
+}
+
 .horizon-layout-tabgroup__tab-controls {
 	display: inline-flex;
 	align-items: center;
