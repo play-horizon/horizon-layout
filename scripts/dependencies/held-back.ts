@@ -1,7 +1,7 @@
 /**
  * The held-back list of the outdated check (`held-back.json`, next to this file), and the verdict
  * it gives on what `pnpm outdated` reports. `horizon-design` keeps the same file, in the same
- * shape and with the same rules, and the Horizon monorepo one section of it per ecosystem.
+ * shape and with the same rules.
  *
  * The list names the direct dependencies kept below their newest version on purpose, each with why
  * (`reason`) and the day to look at it again (`recheck`, `YYYY-MM-DD`):
