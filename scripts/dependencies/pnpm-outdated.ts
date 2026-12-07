@@ -77,7 +77,7 @@ export function readVersionsResult(name: string, result: CommandResult): string[
  * with the newest release, which every Node release outdates), and with `@types/node` only when
  * its major isn't `nodeMajor` (its newer majors describe a Node the repository doesn't run), or
  * when `typesNodeLineLatest`, the newest release of its line, is newer than the locked one. This
- * is the rule `horizon-design` and the Horizon monorepo follow too.
+ * is the rule `horizon-design` follows too.
  */
 export function followNodeLine(
 	outdated: readonly Outdated[],
