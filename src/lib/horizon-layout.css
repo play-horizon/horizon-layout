@@ -505,6 +505,24 @@ body:has(> .horizon-layout__popout) {
 	cursor: default;
 }
 
+/* Use the system highlight for indicators that would otherwise blend into Canvas. */
+@media (forced-colors: active) {
+	.horizon-layout-tabgroup__tab--active::after {
+		position: absolute;
+		inset-inline: 0.65rem;
+		inset-block-end: 2px;
+		border-block-end: 2px solid Highlight;
+		content: '';
+		pointer-events: none;
+	}
+
+	.horizon-layout-split__resizer-handle:hover::before,
+	.horizon-layout-split__resizer-handle--active::before,
+	.horizon-layout-split__resizer-handle:focus-visible::before {
+		background: Highlight;
+	}
+}
+
 @keyframes hl-fade-in {
 	from {
 		opacity: 0;

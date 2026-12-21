@@ -307,6 +307,9 @@ background of a tab group's content (`--hl-card`) and scroll on their own; a max
 has its full border. The body of a popout window has no margin, so the popout's root, the size of
 the window, fits in it.
 
+In forced-colors mode (for example, Windows contrast themes), the default theme uses the system
+highlight colour to mark the active tab and any hovered, dragged or keyboard-focused split handle.
+
 ## CSS classes
 
 All elements receive BEM classes derived from `baseClass` (`"horizon-layout"` by default).
