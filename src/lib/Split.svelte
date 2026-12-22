@@ -15,7 +15,7 @@ Internal to HorizonLayout, rendered by LayoutNode.
 		LayoutTranslations,
 		TabGroupConfig
 	} from './types.ts';
-	import { findControl, roundSplitPoint } from './internal-utils.ts';
+	import { findControl, isRightToLeft, roundSplitPoint } from './internal-utils.ts';
 	import HorizonLayoutNode from './LayoutNode.svelte';
 	import { onDestroy, type Snippet } from 'svelte';
 	import type { DropTarget } from './internal-types.ts';
@@ -89,17 +89,26 @@ Internal to HorizonLayout, rendered by LayoutNode.
 		}))
 	);
 
-	let splitRatioStyles = $derived(
-		config.splitPoints.map((_, i) => {
-			const ratio = config.splitPoints[i] ?? 0;
-			return isHorizontal ? `left: ${ratio * 100}%;` : `top: ${ratio * 100}%;`;
-		})
-	);
+	// Nothing tells that the direction of the page changed: it is read again as a handle becomes
+	// active, which is when its label shows, and each time a split point moves.
+	let splitRatioStyles = $derived.by(() => {
+		void activeResizer;
+		if (!isHorizontal) return config.splitPoints.map((ratio) => `top: ${ratio * 100}%;`);
+		const isMirrored = splitContainer !== null && isRightToLeft(splitContainer);
+		return config.splitPoints.map((ratio) => `left: ${(isMirrored ? 1 - ratio : ratio) * 100}%;`);
+	});
 
 	// Ends the resize in progress: one at a time, a new press ending the one before, so a gesture
 	// whose end was missed can't linger.
 	let endResize: (() => void) | null = null;
 	onDestroy(() => endResize?.());
+
+	// How far into the split's box `rect` the pointer is, in pixels from its first pane's edge.
+	function offsetInSplit(event: PointerEvent, rect: DOMRect): number {
+		if (!isHorizontal) return event.clientY - rect.top;
+		if (isRightToLeft(splitContainer!)) return rect.right - event.clientX;
+		return event.clientX - rect.left;
+	}
 
 	function startResize(event: PointerEvent, index: number) {
 		if (disableResizeSplits || event.button !== 0) return;
@@ -115,7 +124,7 @@ Internal to HorizonLayout, rendered by LayoutNode.
 			if (moveEvent.pointerId !== pointerId) return;
 			const size = isHorizontal ? rect.width : rect.height;
 			if (size <= 0) return;
-			const offset = isHorizontal ? moveEvent.clientX - rect.left : moveEvent.clientY - rect.top;
+			const offset = offsetInSplit(moveEvent, rect);
 			const { min, max } = posConstraints[index]!;
 			const clamped = roundSplitPoint(Math.min(Math.max(offset / size, min), max));
 			if (clamped !== config.splitPoints[index]) config.splitPoints[index] = clamped;
