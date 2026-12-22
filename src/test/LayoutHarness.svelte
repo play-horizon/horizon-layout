@@ -16,6 +16,7 @@ A HorizonLayout for the component tests: one view per id, titled "Title of <id>"
 		minWidthRatio,
 		maxDepth,
 		disableDragAndDrop,
+		showSplitRatio,
 		skipValidation
 	}: {
 		/** The layout, bound both ways. */
@@ -30,6 +31,8 @@ A HorizonLayout for the component tests: one view per id, titled "Title of <id>"
 		maxDepth?: number;
 		/** Passed to HorizonLayout; its default when undefined. */
 		disableDragAndDrop?: boolean;
+		/** Passed to HorizonLayout; its default when undefined. */
+		showSplitRatio?: boolean;
 		/** Passed to HorizonLayout; its default when undefined. */
 		skipValidation?: boolean;
 	} = $props();
@@ -64,6 +67,7 @@ A HorizonLayout for the component tests: one view per id, titled "Title of <id>"
 		{minWidthRatio}
 		{maxDepth}
 		{disableDragAndDrop}
+		{showSplitRatio}
 		{skipValidation}
 	/>
 {:else}
@@ -74,6 +78,7 @@ A HorizonLayout for the component tests: one view per id, titled "Title of <id>"
 		{minWidthRatio}
 		{maxDepth}
 		{disableDragAndDrop}
+		{showSplitRatio}
 		{skipValidation}
 	/>
 {/if}

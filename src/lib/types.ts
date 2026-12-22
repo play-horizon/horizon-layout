@@ -22,10 +22,10 @@ export interface View {
 	/** The panel body, rendered inside the active tab's content area. */
 	snippet: Snippet;
 	/**
-	 * Controls shown in the tab, to the right of the title (for example a close button or a
-	 * badge), each given the view's id. They are a group named by the tab's title, beside the tab
-	 * element rather than in it, so assistive technologies read them and Tab reaches them: give
-	 * each button a name (for example `aria-label="Close"`).
+	 * Controls shown in the tab, after the title (for example a close button or a badge), each
+	 * given the view's id. They are a group named by the tab's title, beside the tab element
+	 * rather than in it, so assistive technologies read them and Tab reaches them: give each
+	 * button a name (for example `aria-label="Close"`).
 	 */
 	tabControls?: Snippet<[Id]>[];
 }
@@ -33,11 +33,15 @@ export interface View {
 /** A node that splits its space among two or more children. */
 export interface SplitConfig {
 	direction: SplitDirection;
-	/** The children, from left to right or top to bottom; at least two. */
+	/**
+	 * The children, from top to bottom, or from left to right (from right to left in a
+	 * right-to-left layout); at least two.
+	 */
 	views: [NodeConfig, NodeConfig, ...NodeConfig[]];
 	/**
 	 * One split point per gap between views (`views.length - 1` of them), in increasing order:
-	 * each is where the gap is, as a fraction from 0 to 1 of the split's width or height.
+	 * each is where the gap is, as a fraction from 0 to 1 of the split's width or height,
+	 * counted from the first child.
 	 */
 	splitPoints: [number, ...number[]];
 }

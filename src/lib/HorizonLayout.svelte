@@ -43,8 +43,14 @@ group.
 		DEFAULT_MIN_WIDTH_RATIO,
 		DEFAULT_MIN_HEIGHT_RATIO
 	} from './internal-utils.ts';
-	import { dropTargetType, roundSplitPoint, roundSplitPoints } from './internal-utils.ts';
-	import type { DropTarget } from './internal-types.ts';
+	import {
+		dropTargetType,
+		isMirroredArrow,
+		isRightToLeft,
+		roundSplitPoint,
+		roundSplitPoints
+	} from './internal-utils.ts';
+	import type { DropSide, DropTarget } from './internal-types.ts';
 	import { reconcileConfig } from './reconcile.ts';
 	import { moveFloatingGroup, resizeFloatingGroup } from './floating.ts';
 	import { englishTranslations } from './translations.ts';
@@ -190,13 +196,11 @@ group.
 			// Arrow keys move the resizer by 1 % steps.
 			{
 				shortcuts: [{ key: 'ArrowLeft' }, { key: 'ArrowUp' }],
-				action: (data) =>
-					moveSplit(data.config, data.index, data.config.splitPoints[data.index]! - 0.01)
+				action: (data, event) => stepSplit(data, event, -0.01)
 			},
 			{
 				shortcuts: [{ key: 'ArrowRight' }, { key: 'ArrowDown' }],
-				action: (data) =>
-					moveSplit(data.config, data.index, data.config.splitPoints[data.index]! + 0.01)
+				action: (data, event) => stepSplit(data, event, 0.01)
 			},
 			// Shift → 10 % steps.
 			{
@@ -204,16 +208,14 @@ group.
 					{ modifier: 'shift', key: 'ArrowLeft' },
 					{ modifier: 'shift', key: 'ArrowUp' }
 				],
-				action: (data) =>
-					moveSplit(data.config, data.index, data.config.splitPoints[data.index]! - 0.1)
+				action: (data, event) => stepSplit(data, event, -0.1)
 			},
 			{
 				shortcuts: [
 					{ modifier: 'shift', key: 'ArrowRight' },
 					{ modifier: 'shift', key: 'ArrowDown' }
 				],
-				action: (data) =>
-					moveSplit(data.config, data.index, data.config.splitPoints[data.index]! + 0.1)
+				action: (data, event) => stepSplit(data, event, 0.1)
 			},
 			// Ctrl → 0.1 % steps.
 			{
@@ -221,16 +223,14 @@ group.
 					{ modifier: 'ctrl', key: 'ArrowLeft' },
 					{ modifier: 'ctrl', key: 'ArrowUp' }
 				],
-				action: (data) =>
-					moveSplit(data.config, data.index, data.config.splitPoints[data.index]! - 0.001)
+				action: (data, event) => stepSplit(data, event, -0.001)
 			},
 			{
 				shortcuts: [
 					{ modifier: 'ctrl', key: 'ArrowRight' },
 					{ modifier: 'ctrl', key: 'ArrowDown' }
 				],
-				action: (data) =>
-					moveSplit(data.config, data.index, data.config.splitPoints[data.index]! + 0.001)
+				action: (data, event) => stepSplit(data, event, 0.001)
 			},
 			// Alt → 0.01 % steps.
 			{
@@ -238,16 +238,14 @@ group.
 					{ modifier: 'alt', key: 'ArrowLeft' },
 					{ modifier: 'alt', key: 'ArrowUp' }
 				],
-				action: (data) =>
-					moveSplit(data.config, data.index, data.config.splitPoints[data.index]! - 0.0001)
+				action: (data, event) => stepSplit(data, event, -0.0001)
 			},
 			{
 				shortcuts: [
 					{ modifier: 'alt', key: 'ArrowRight' },
 					{ modifier: 'alt', key: 'ArrowDown' }
 				],
-				action: (data) =>
-					moveSplit(data.config, data.index, data.config.splitPoints[data.index]! + 0.0001)
+				action: (data, event) => stepSplit(data, event, 0.0001)
 			},
 			// Home -> snap the resizer to the minimum valid position.
 			{
@@ -269,11 +267,11 @@ group.
 			// Arrow keys cycle the active tab.
 			{
 				shortcuts: [{ key: 'ArrowRight' }, { key: 'ArrowDown' }],
-				action: (tg) => selectTab(tg, (tg.activeTabIndex + 1) % tg.tabs.length)
+				action: (tg, event) => selectTab(tg, adjacentTabIndex(tg, event, 1))
 			},
 			{
 				shortcuts: [{ key: 'ArrowLeft' }, { key: 'ArrowUp' }],
-				action: (tg) => selectTab(tg, (tg.activeTabIndex + tg.tabs.length - 1) % tg.tabs.length)
+				action: (tg, event) => selectTab(tg, adjacentTabIndex(tg, event, -1))
 			},
 			// Home/End -> select the first/last tab.
 			{
@@ -290,15 +288,14 @@ group.
 					{ modifier: 'shift', key: 'ArrowRight' },
 					{ modifier: 'shift', key: 'ArrowDown' }
 				],
-				action: (tg) => moveTabToIndex(tg, (tg.activeTabIndex + 1) % tg.tabs.length)
+				action: (tg, event) => moveTabToIndex(tg, adjacentTabIndex(tg, event, 1))
 			},
 			{
 				shortcuts: [
 					{ modifier: 'shift', key: 'ArrowLeft' },
 					{ modifier: 'shift', key: 'ArrowUp' }
 				],
-				action: (tg) =>
-					moveTabToIndex(tg, (tg.activeTabIndex + tg.tabs.length - 1) % tg.tabs.length)
+				action: (tg, event) => moveTabToIndex(tg, adjacentTabIndex(tg, event, -1))
 			},
 			// Shift + Home/End moves the active tab to the start/end of the group.
 			{
@@ -491,6 +488,28 @@ group.
 		if (clamped !== split.splitPoints[index]) split.splitPoints[index] = clamped;
 	}
 
+	// Moves split point `index` by `step` for an arrow key, whose way along panes side by side
+	// depends on the direction of the layout.
+	function stepSplit(
+		{ config, index }: { config: SplitConfig; index: number },
+		event: KeyboardEvent,
+		step: number
+	) {
+		const isMirrored = config.direction === 'horizontal' && isMirroredArrow(event);
+		moveSplit(config, index, config.splitPoints[index]! + (isMirrored ? -step : step));
+	}
+
+	// The index of the tab `step` (1 or -1) away from the active one for an arrow key, wrapping:
+	// the other way for an arrow that a right-to-left layout mirrors.
+	function adjacentTabIndex(
+		{ tabs, activeTabIndex }: TabGroupConfig,
+		event: KeyboardEvent,
+		step: 1 | -1
+	): number {
+		const isMirrored = isMirroredArrow(event);
+		return (activeTabIndex + (isMirrored ? -step : step) + tabs.length) % tabs.length;
+	}
+
 	function selectTab(tabGroup: TabGroupConfig, index: number) {
 		if (index !== tabGroup.activeTabIndex) tabGroup.activeTabIndex = index;
 	}
@@ -524,7 +543,7 @@ group.
 	function outerEdgeTabGroup(node: NodeConfig, direction: Direction): TabGroupConfig {
 		if (nodeConfigType(node) === 'tabGroup') return node as TabGroupConfig;
 		const split = node as SplitConfig;
-		const takesLast = split.direction === axisOf(direction) && !isLeftOrUp(direction);
+		const takesLast = split.direction === axisOf(direction) && !isBefore(direction);
 		return outerEdgeTabGroup(split.views[takesLast ? split.views.length - 1 : 0]!, direction);
 	}
 
@@ -532,8 +551,13 @@ group.
 		return direction === 'left' || direction === 'right' ? 'horizontal' : 'vertical';
 	}
 
-	function isLeftOrUp(direction: Direction): boolean {
-		return direction === 'left' || direction === 'up';
+	// Whether a pane on `side` of another comes before it in their split: panes side by side follow
+	// each other from right to left in a right-to-left layout.
+	function isBefore(side: Direction | DropSide): boolean {
+		if (side === 'left' || side === 'right') {
+			return side === (isRightToLeft(rootElement!) ? 'right' : 'left');
+		}
+		return side === 'up' || side === 'top';
 	}
 
 	// Takes the active tab out of `source`, removing the group if that leaves it empty.
@@ -576,12 +600,12 @@ group.
 		}
 
 		const directionAxis = axisOf(direction);
-		const isDirectionLeftOrUp = isLeftOrUp(direction);
+		const isDirectionBefore = isBefore(direction);
 
 		const edgeTabGroup = (root: NodeConfig): TabGroupConfig => {
 			if (nodeConfigType(root) === 'tabGroup') return root as TabGroupConfig;
 			const split = root as SplitConfig;
-			const index = isDirectionLeftOrUp ? split.views.length - 1 : 0;
+			const index = isDirectionBefore ? split.views.length - 1 : 0;
 			return edgeTabGroup(split.views[index]!);
 		};
 
@@ -593,7 +617,7 @@ group.
 				return findClosestTabGroupAndMoveTab(parentData.parent);
 			}
 
-			const targetIndex = parentData.index + (isDirectionLeftOrUp ? -1 : 1);
+			const targetIndex = parentData.index + (isDirectionBefore ? -1 : 1);
 
 			if (targetIndex < 0 || targetIndex >= parentData.parent.views.length) {
 				return findClosestTabGroupAndMoveTab(parentData.parent);
@@ -676,7 +700,7 @@ group.
 		const splitDirection = axisOf(direction);
 		const newTabGroup: TabGroupConfig = { tabs: [tabToSplitOut], activeTabIndex: 0 };
 		const parent = nodeParentMap.get(tabGroup);
-		const isCurrentTabFirst = isLeftOrUp(direction);
+		const isCurrentTabFirst = isBefore(direction);
 		const createsNestedSplit = !parent || parent.parent.direction !== splitDirection;
 
 		if (!canSplitTabGroup(tabGroup, splitDirection)) return;
@@ -720,7 +744,7 @@ group.
 		const config = internalConfig!;
 		const root = config.root;
 		const splitDirection = axisOf(direction);
-		const isFirst = isLeftOrUp(direction);
+		const isFirst = isBefore(direction);
 
 		if (!root) {
 			moveActiveTabToTabGroup(source, undefined);
@@ -940,7 +964,7 @@ group.
 			} else {
 				const { side } = target;
 				const splitDirection = side === 'left' || side === 'right' ? 'horizontal' : 'vertical';
-				const isAfter = side === 'right' || side === 'bottom';
+				const isAfter = !isBefore(side);
 
 				const parent = nodeParentMap.get(tabGroup);
 				if (parent) {

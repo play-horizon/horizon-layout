@@ -393,6 +393,9 @@ position in the split as its value (`aria-valuenow`, from `formatRatioForAria`, 
 | `End`         | Snap to the maximum valid position |
 | `Escape`      | Unselect/Blur the resizer          |
 
+In a right-to-left layout, `←` and `→` trade places for a handle between panes side by side (see
+[Right-to-left pages](#right-to-left-pages)).
+
 ### Tab group (`role="tablist"`)
 
 | Keys               | Action                                                 |
@@ -457,6 +460,28 @@ the default theme sets it on tabs, so a swipe there moves the tab, the handle or
 of scrolling the page. The default theme also makes tab titles unselectable (`user-select` and
 Safari's `-webkit-user-select`), so a long press lifts the tab rather than selecting its text. A
 theme of your own keeps `touch-action` and both of those on `.horizon-layout-tabgroup__tab`.
+
+---
+
+## Right-to-left pages
+
+The layout follows the direction of the page, or of the element around it that sets one
+(`dir="rtl"`). From right to left, the first pane of a horizontal split and the first tab of a
+group are the rightmost ones, and what users do goes the way they see it go:
+
+- A handle between panes side by side follows the pointer, and `←` moves it to the left (+1 %).
+- In a tab list, `←` selects the tab on the left, which is the next one; with `Shift`, `Ctrl` or
+  `Alt`, it moves the tab or splits it out to the left.
+- A tab dropped on the left side of a pane becomes a pane on its left.
+
+`↑`, `↓`, `Home` and `End` still go by the order of the panes and tabs, and so does every arrow on
+a handle between stacked panes. The config doesn't change with the direction: `views`,
+`splitPoints` and `tabs` start from the first pane or tab, and a floating group's `rect` is always
+measured from the left.
+
+Your own keyboard controls get the keys as they are pressed: an action bound to `←` or `→` that
+depends on the direction reads it with
+`getComputedStyle(event.currentTarget as Element).direction`.
 
 ---
 

@@ -1,6 +1,7 @@
 /**
  * Small helpers and defaults shared by the library's components and its public utilities:
- * split-point rounding, matching keyboard controls and drop targets. Internal to the library.
+ * split-point rounding, matching keyboard controls, the direction of the page and drop targets.
+ * Internal to the library.
  * @module
  */
 import type { DropTarget } from './internal-types.ts';
@@ -62,6 +63,23 @@ export function getModifier(event: KeyboardEvent): Modifier | null {
 	if (event.ctrlKey) return 'ctrl';
 	if (event.altKey) return 'alt';
 	return null;
+}
+
+/**
+ * Whether `element` is laid out from right to left, as the panes and the tabs inside it are: read
+ * from its computed style, since a page may set the direction on any element around the layout.
+ */
+export function isRightToLeft(element: Element): boolean {
+	return getComputedStyle(element).direction === 'rtl';
+}
+
+/**
+ * Whether `event` is the left or right arrow pressed in a right-to-left layout, where it goes to
+ * the pane or tab after (left) or before (right), the opposite of what it does left to right.
+ */
+export function isMirroredArrow(event: KeyboardEvent): boolean {
+	if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return false;
+	return isRightToLeft(event.currentTarget as Element);
 }
 
 /** Returns 'side' if the target is a side drop target, or 'tab' if it's a tab drop target. */

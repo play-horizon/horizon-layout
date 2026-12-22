@@ -8,7 +8,7 @@ Internal to HorizonLayout, rendered by LayoutNode for a docked group and by Floa
 <script lang="ts">
 	import type { Id, KeyboardControl, LayoutTranslations, TabGroupConfig, View } from './types.ts';
 	import { onDestroy, tick, type Snippet } from 'svelte';
-	import { findControl } from './internal-utils.ts';
+	import { findControl, isRightToLeft } from './internal-utils.ts';
 	import type { SvelteMap } from 'svelte/reactivity';
 	import type { DropSide, DropTarget } from './internal-types.ts';
 
@@ -101,11 +101,12 @@ Internal to HorizonLayout, rendered by LayoutNode for a docked group and by Floa
 	}
 
 	// Scrolls the strip, when its tabs overflow, so the active tab shows: the focus ring is drawn
-	// on it. A tab wider than the strip shows from its left edge, where its title is. Run when the
-	// tab list takes the focus (a tab moved here, Tab, a press) and after its keys. The active tab
-	// is found from the state, which a press has already changed when the focus comes, before the
-	// DOM shows it. The strip alone scrolls: scrollIntoView would also scroll a pane shorter than
-	// its tab bar; boxes are measured after transforms, scrollLeft before them.
+	// on it. A tab wider than the strip shows from the edge where its title starts: the left one, or
+	// the right one in a right-to-left layout. Run when the tab list takes the focus (a tab moved
+	// here, Tab, a press) and after its keys. The active tab is found from the state, which a press
+	// has already changed when the focus comes, before the DOM shows it. The strip alone scrolls:
+	// scrollIntoView would also scroll a pane shorter than its tab bar; boxes are measured after
+	// transforms, scrollLeft before them.
 	function revealActiveTab() {
 		// After a key that took this group away, the component is gone: its props can't be read. A
 		// connected element's root is a document or a shadow root, which getElementById needs.
@@ -118,9 +119,11 @@ Internal to HorizonLayout, rendered by LayoutNode for a docked group and by Floa
 		const stripBox = strip.getBoundingClientRect();
 		const pillBox = pill.getBoundingClientRect();
 		const scale = strip.offsetWidth > 0 ? stripBox.width / strip.offsetWidth : 1;
-		if (pillBox.left < stripBox.left || pillBox.width > stripBox.width) {
+		const isWider = pillBox.width > stripBox.width;
+		const showsLeftEdge = isWider ? !isRightToLeft(strip) : pillBox.left < stripBox.left;
+		if (showsLeftEdge) {
 			strip.scrollLeft -= (stripBox.left - pillBox.left) / scale;
-		} else if (pillBox.right > stripBox.right) {
+		} else if (isWider || pillBox.right > stripBox.right) {
 			strip.scrollLeft += (pillBox.right - stripBox.right) / scale;
 		}
 	}
