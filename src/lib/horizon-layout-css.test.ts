@@ -29,6 +29,23 @@ describe('forced colors in the default theme', () => {
 		expect(marker?.style.getPropertyValue('border-block-end')).toMatch(/^2px solid highlight$/i);
 	});
 
+	it('uses the system highlight only for the current tab insertion marker', () => {
+		const rules = forcedColorsRules();
+		const marker = rules.find((rule) =>
+			rule.selectorText
+				.split(',')
+				.some((selector) => selector.trim() === '.horizon-layout-tabgroup__tab-drop-hint--hover')
+		);
+		expect(marker?.style.getPropertyValue('background')?.toLowerCase()).toBe('highlight');
+		expect(
+			rules.some((rule) =>
+				rule.selectorText
+					.split(',')
+					.some((selector) => selector.trim() === '.horizon-layout-tabgroup__tab-drop-hint')
+			)
+		).toBe(false);
+	});
+
 	it('uses a visible system color for hovered, dragging and keyboard-focused resize handles', () => {
 		const selectors = [
 			'.horizon-layout-split__resizer-handle:hover::before',
