@@ -516,6 +516,7 @@ body:has(> .horizon-layout__popout) {
 		pointer-events: none;
 	}
 
+	.horizon-layout-tabgroup__tab-drop-hint--hover,
 	.horizon-layout-split__resizer-handle:hover::before,
 	.horizon-layout-split__resizer-handle--active::before,
 	.horizon-layout-split__resizer-handle:focus-visible::before {
