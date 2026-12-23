@@ -216,6 +216,51 @@ describe('demo page', () => {
 		expect(screen.getAllByRole('tablist').length).toBeGreaterThan(0);
 	});
 
+	it('focuses Restore layout while maximized, then the restored view’s tab list', async () => {
+		render(Page);
+		flushSync();
+
+		const pane = screen
+			.getByRole('tab', { name: 'Getting started' })
+			.closest('.horizon-layout-tabgroup') as HTMLElement;
+		await fireEvent.click(within(pane).getByRole('button', { name: 'Maximize' }));
+		await tick();
+
+		const restore = screen.getByRole('button', { name: 'Restore layout' });
+		expect(document.activeElement).toBe(restore);
+		expect(screen.queryByRole('tablist', { name: 'Tabs, Getting started shown' })).toBeNull();
+
+		await fireEvent.click(restore);
+		await tick();
+		await tick();
+
+		expect(screen.queryByRole('button', { name: 'Restore layout' })).toBeNull();
+		expect(document.activeElement).toBe(
+			screen.getByRole('tablist', { name: 'Tabs, Getting started shown' })
+		);
+	});
+
+	it('gives the focus back to the restored view’s tab list on Escape', async () => {
+		render(Page);
+		flushSync();
+
+		const pane = screen
+			.getByRole('tab', { name: 'Getting started' })
+			.closest('.horizon-layout-tabgroup') as HTMLElement;
+		await fireEvent.click(within(pane).getByRole('button', { name: 'Maximize' }));
+		await tick();
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Restore layout' }));
+
+		await fireEvent.keyDown(window, { key: 'Escape' });
+		await tick();
+		await tick();
+
+		expect(screen.queryByRole('button', { name: 'Restore layout' })).toBeNull();
+		expect(document.activeElement).toBe(
+			screen.getByRole('tablist', { name: 'Tabs, Getting started shown' })
+		);
+	});
+
 	it('restores the saved state once mounted', async () => {
 		localStorage.setItem(
 			'horizon-layout-demo-state',

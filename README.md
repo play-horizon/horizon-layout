@@ -689,11 +689,11 @@ Set `config.maximizedView` to a view id and HorizonLayout fills the whole contai
 <HorizonLayout bind:config {views} tabgroupControls={[maximizeButton]} />
 ```
 
-While a view is maximized, HorizonLayout renders only that view, so the tab-group toolbar is not on screen. The demo restores the layout with a separate button that sets `config.maximizedView = undefined`:
+While a view is maximized, HorizonLayout renders only that view, so the tab-group toolbar is not on screen. The demo restores the layout with a separate button, and while the view is maximized it moves the focus to that button:
 
 ```svelte
 {#if config.maximizedView}
-	<button class="btn restore" onclick={() => (config.maximizedView = undefined)}>
+	<button class="btn restore" bind:this={restoreLayoutButton} onclick={restore}>
 		Restore layout
 	</button>
 {/if}
