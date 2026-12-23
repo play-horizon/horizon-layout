@@ -669,11 +669,7 @@ Set `config.maximizedView` to a view id and HorizonLayout fills the whole contai
 
 ```svelte
 {#snippet maximizeButton(activeViewId: Id)}
-	<button
-		onclick={() => (config.maximizedView = activeViewId)}
-		title="Maximize"
-		aria-label="Maximize"
-	>
+	<button onclick={() => maximize(activeViewId)} title="Maximize" aria-label="Maximize">
 		Maximize
 	</button>
 {/snippet}
@@ -681,7 +677,7 @@ Set `config.maximizedView` to a view id and HorizonLayout fills the whole contai
 <HorizonLayout bind:config {views} tabgroupControls={[maximizeButton]} />
 ```
 
-While a view is maximized, HorizonLayout renders only that view, so the tab-group toolbar is not on screen. The demo restores the layout with a separate button, and while the view is maximized it moves the focus to that button:
+While a view is maximized, HorizonLayout renders only that view, so the tab-group toolbar is not on screen. The demo restores the layout with a separate button, to which `maximize`, below, moves the focus:
 
 ```svelte
 {#if config.maximizedView}
@@ -701,7 +697,17 @@ inert or hidden layout), the view still becomes its group's active tab:
 
 ```svelte
 <script lang="ts">
+	import { tick } from 'svelte';
+
 	let layout: ReturnType<typeof HorizonLayout>;
+	let restoreLayoutButton = $state<HTMLButtonElement>();
+
+	async function maximize(view: Id) {
+		config.maximizedView = view;
+		// The button is on the page once Svelte has rendered the maximized view.
+		await tick();
+		restoreLayoutButton?.focus();
+	}
 
 	async function restore() {
 		const view = config.maximizedView;
@@ -710,5 +716,5 @@ inert or hidden layout), the view still becomes its group's active tab:
 	}
 </script>
 
-<HorizonLayout bind:this={layout} bind:config {views} />
+<HorizonLayout bind:this={layout} bind:config {views} tabgroupControls={[maximizeButton]} />
 ```
