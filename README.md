@@ -308,7 +308,8 @@ has its full border. The body of a popout window has no margin, so the popout's 
 the window, fits in it.
 
 In forced-colors mode (for example, Windows contrast themes), the default theme uses the system
-highlight colour to mark the active tab and any hovered, dragged or keyboard-focused split handle.
+highlight colour to mark the active tab, the insertion point while dragging a tab, and any
+hovered, dragged or keyboard-focused split handle.
 
 ## CSS classes
 
