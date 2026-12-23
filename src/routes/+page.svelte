@@ -144,9 +144,11 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 		config = defaultConfig();
 		nextPageNumber = 1;
 		popoutOrigins.clear();
+		popoutBlockedTitle = undefined;
 	}
 
-	function onPopoutClose(viewId: Id) {
+	/** Puts a popped-out view back where `popOut` found it. */
+	function restorePoppedOutView(viewId: Id) {
 		popoutOrigins.restore(config, viewId, (candidate) => {
 			try {
 				validateConfig(candidate, views, { minWidthRatio, minHeightRatio, maxDepth });
@@ -155,6 +157,18 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 				return false;
 			}
 		});
+	}
+
+	function onPopoutClose(viewId: Id) {
+		restorePoppedOutView(viewId);
+	}
+
+	/** Title of the view whose popout the browser blocked, shown until the layout is reset. */
+	let popoutBlockedTitle = $state<string | undefined>();
+
+	function onPopoutBlocked(viewId: Id) {
+		restorePoppedOutView(viewId);
+		popoutBlockedTitle = views.get(viewId)?.title ?? String(viewId);
 	}
 
 	let kbBindings = $state<Record<ActionId, KeyboardShortcut>>(structuredClone(defaultBindings));
@@ -419,7 +433,13 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 			{keyboardControls}
 			tabgroupControls={[dockButton, maximizeButton]}
 			{onPopoutClose}
+			{onPopoutBlocked}
 		/>
+		{#if popoutBlockedTitle}
+			<p class="popout-blocked" role="status">
+				The browser blocked the {popoutBlockedTitle} window.
+			</p>
+		{/if}
 		{#if config.maximizedView}
 			<button class="btn restore" onclick={() => (config.maximizedView = undefined)}>
 				Restore layout
@@ -625,5 +645,20 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 		z-index: 10;
 		background: var(--hl-popover);
 		box-shadow: var(--hl-floating-shadow);
+	}
+
+	.popout-blocked {
+		position: absolute;
+		bottom: 0.5rem;
+		left: 0.5rem;
+		z-index: 10;
+		margin: 0;
+		padding: 0.4rem 0.6rem;
+		border: 1px solid var(--hl-border);
+		border-radius: var(--hl-radius);
+		background: var(--hl-popover);
+		color: var(--demo-warning);
+		box-shadow: var(--hl-floating-shadow);
+		font-size: 0.75rem;
 	}
 </style>
