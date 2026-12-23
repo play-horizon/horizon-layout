@@ -58,6 +58,60 @@ describe('demo page', () => {
 		);
 	});
 
+	it('stops saying a popout was blocked when the view is popped out again', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+		vi.spyOn(window, 'open').mockReturnValue(null);
+		render(Page);
+		flushSync();
+		const status = screen.getByRole('status');
+		expect(status.textContent.trim()).toBe('');
+
+		const popOut = async () => {
+			const controls = screen.getByRole('group', { name: 'Getting started' });
+			await fireEvent.click(within(controls).getByRole('button', { name: 'Pop out' }));
+			await tick();
+		};
+		await popOut();
+		vi.advanceTimersByTime(600);
+		await tick();
+		expect(status.textContent).toContain('Getting started');
+
+		stubWindowOpen();
+		await popOut();
+		expect(status.textContent.trim()).toBe('');
+	});
+
+	it('names every view of a saved layout whose popout is blocked', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+		vi.spyOn(window, 'open').mockReturnValue(null);
+		localStorage.setItem(
+			'horizon-layout-demo-state',
+			JSON.stringify({
+				persist: true,
+				config: {
+					root: { tabs: ['nested'], activeTabIndex: 0 },
+					popouts: ['page-5', 'page-6']
+				},
+				pages: [
+					{ id: 'nested', title: 'Nested layout', kind: 'nested', persistent: true },
+					{ id: 'page-5', title: 'Page 5', kind: 'blank' },
+					{ id: 'page-6', title: 'Page 6', kind: 'blank' }
+				],
+				theme: 'nord'
+			})
+		);
+		render(Page);
+		await tick();
+		vi.advanceTimersByTime(600);
+		await tick();
+
+		const messages = [...screen.getByRole('status').querySelectorAll('p')];
+		expect(messages.map((message) => message.textContent.trim()).sort()).toEqual([
+			'The browser blocked the Page 5 window.',
+			'The browser blocked the Page 6 window.'
+		]);
+	});
+
 	it('puts a popped-out pane back in a pane of its own when its window closes', async () => {
 		const frames = stubWindowOpen();
 		render(Page);
