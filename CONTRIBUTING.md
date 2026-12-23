@@ -58,16 +58,16 @@ pnpm build      # builds the demo and packages the library
 
 ## Releases
 
-A pull request ends with a commit that bumps `version` in `package.json`, following
-[semantic versioning](https://semver.org) relative to the last release: a patch for fixes,
-documentation and CI, a minor version for new features, a major version for breaking changes.
-The bump stays the last commit: a change made after it (a review fix, for instance) is folded
-into the commit it belongs to, or put before the bump, never after it. The commit subject is
-`CHORE: bump version to <version>`.
+Leave `version` in `package.json` as it is in your pull request. A maintainer releases what
+`main` holds with a pull request of its own, whose only commit,
+`CHORE: bump version to <version>`, sets it. The version follows
+[semantic versioning](https://semver.org) relative to the last release, over everything merged
+since: a patch for fixes, documentation and CI, a minor version for new features, a major version
+for breaking changes.
 
-Only maintainers merge into `main`, and the merge publishes the release. CI checks the merged
-commit; when no `v<version>` tag exists yet, it packs the library, publishes it to npm with
-provenance (trusted publishing, no stored token), then tags the commit and creates the GitHub
+Only maintainers merge into `main`, and merging a release's pull request publishes it. CI checks
+the merged commit; when no `v<version>` tag exists yet, it packs the library, publishes it to npm
+with provenance (trusted publishing, no stored token), then tags the commit and creates the GitHub
 release. A version that already has a tag publishes nothing. Once CI passes on `main`, the demo is
 deployed to [GitHub Pages](https://play-horizon.github.io/horizon-layout).
 

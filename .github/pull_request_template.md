@@ -20,4 +20,4 @@
 - [ ] `pnpm lint`, `pnpm check`, `pnpm test` and `pnpm build` pass
 - [ ] Tests cover the change
 - [ ] The README documents any change to the API or the behaviour
-- [ ] The last commit bumps `version` in `package.json` (see _Releases_ in `CONTRIBUTING.md`)
+- [ ] `version` in `package.json` is unchanged (see _Releases_ in `CONTRIBUTING.md`)
