@@ -11,6 +11,14 @@
 
 ### A headless, fully keyboard-accessible docking layout for Svelte 5. Users can drag tabs between panes, resize splits, float panels inside the window, and pop views out into separate browser windows, all described by a plain serialisable config object that you bind to and persist however you like.
 
+<div align="center">
+	<a href="https://play-horizon.github.io/horizon-layout/demo.mp4">
+		<img src="https://raw.githubusercontent.com/play-horizon/horizon-layout/main/static/demo.webp" alt="The demo: a split is resized, a tab is dropped on a pane's edge, a floating panel is moved, resized and docked, the theme changes, and a pane is maximized and restored" width="100%" />
+	</a>
+</div>
+
+Try it in the [live demo](https://play-horizon.github.io/horizon-layout).
+
 ---
 
 ## Installation
