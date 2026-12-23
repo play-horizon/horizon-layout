@@ -241,12 +241,16 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 	});
 
 	// Read once hydrated, not while the script first runs: the prerendered page holds the default
-	// state, which hydration must find again, and storage exists only in the browser.
+	// state, which hydration must find again, and storage and matchMedia exist only in the browser.
+	// A saved theme wins; otherwise the first visit follows the system's light or dark preference.
 	onMount(() => {
 		const saved = loadDemoState();
-		if (!saved) return;
-		persistLayout = true;
-		applyState(saved);
+		if (saved) {
+			persistLayout = true;
+			applyState(saved);
+			return;
+		}
+		mainTheme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
 	});
 </script>
 
