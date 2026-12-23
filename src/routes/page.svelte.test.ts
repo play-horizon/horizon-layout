@@ -32,6 +32,32 @@ afterEach(() => {
 });
 
 describe('demo page', () => {
+	it('puts a blocked popout back where it was and names the view', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+		vi.spyOn(window, 'open').mockReturnValue(null);
+		render(Page);
+		flushSync();
+
+		const controls = screen.getByRole('group', { name: 'Getting started' });
+		await fireEvent.click(within(controls).getByRole('button', { name: 'Pop out' }));
+		await tick();
+		expect(screen.queryByRole('tab', { name: 'Getting started' })).toBeNull();
+
+		vi.advanceTimersByTime(600);
+		await tick();
+		flushSync();
+
+		const restored = screen.getByRole('tab', { name: 'Getting started' });
+		const tabs = restored.closest('.horizon-layout-tabgroup__tabs')!;
+		expect([...tabs.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent.trim())).toEqual(
+			['Getting started', 'Usage']
+		);
+		expect(restored.getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('status').textContent.trim()).toBe(
+			'The browser blocked the Getting started window.'
+		);
+	});
+
 	it('puts a popped-out pane back in a pane of its own when its window closes', async () => {
 		const frames = stubWindowOpen();
 		render(Page);

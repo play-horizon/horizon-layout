@@ -1,8 +1,9 @@
 /**
  * The demo's popout bookkeeping: popping a view out of the main layout into its own window, and
- * putting it back where it came from when the user closes that window (`onPopoutClose`). A view
- * that floated floats again at the same place; a docked one goes back beside a view it was next to:
- * into the same tab group, or as a pane of its own on the same side of its neighbour.
+ * putting it back where it came from when the user closes that window (`onPopoutClose`) or the
+ * browser blocks it (`onPopoutBlocked`). A view that floated floats again at the same place; a
+ * docked one goes back beside a view it was next to: into the same tab group, or as a pane of its
+ * own on the same side of its neighbour.
  * @module
  */
 import type {
