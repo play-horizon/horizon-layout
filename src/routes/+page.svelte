@@ -11,7 +11,7 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 	import '#lib/horizon-layout.css';
 	import './demo-themes.css';
 	import { SvelteMap } from 'svelte/reactivity';
-	import { createRawSnippet, mount, onMount, unmount } from 'svelte';
+	import { createRawSnippet, mount, onMount, tick, unmount } from 'svelte';
 	import { cloneConfig, floatView, removeView, validateConfig } from '#lib/utils.js';
 	import { themes, themeClassMap } from './themes.js';
 	import DemoPage from './DemoPage.svelte';
@@ -59,6 +59,22 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 
 	/** Whether the layout, pages, theme and options persist in localStorage. */
 	let persistLayout = $state(false);
+
+	let horizonLayout = $state<ReturnType<typeof HorizonLayout>>();
+	let restoreLayoutButton = $state<HTMLButtonElement>();
+
+	async function maximizeView(viewId: Id) {
+		config.maximizedView = viewId;
+		await tick();
+		restoreLayoutButton?.focus();
+	}
+
+	async function restoreMaximizedView() {
+		const view = config.maximizedView;
+		if (view === undefined) return;
+		config.maximizedView = undefined;
+		await horizonLayout?.focusView(view);
+	}
 
 	let formatRatio = $derived(ratioFormats[ratioFormat].format);
 	let formatRatioForAria = $derived(ratioFormats[ratioFormat].aria);
@@ -253,7 +269,7 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 <svelte:window
 	onkeydown={(event) => {
 		if (event.key === 'Escape' && !event.defaultPrevented && config.maximizedView) {
-			config.maximizedView = undefined;
+			void restoreMaximizedView();
 		}
 	}}
 />
@@ -299,7 +315,7 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 	<IconButton
 		icon={MaximizeIcon}
 		label="Maximize"
-		onclick={() => (config.maximizedView = activeViewId)}
+		onclick={() => void maximizeView(activeViewId)}
 	/>
 {/snippet}
 
@@ -397,6 +413,7 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 
 	<main class="layout">
 		<HorizonLayout
+			bind:this={horizonLayout}
 			bind:config
 			{views}
 			{translations}
@@ -415,7 +432,11 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 			{onPopoutClose}
 		/>
 		{#if config.maximizedView}
-			<button class="btn restore" onclick={() => (config.maximizedView = undefined)}>
+			<button
+				class="btn restore"
+				bind:this={restoreLayoutButton}
+				onclick={() => void restoreMaximizedView()}
+			>
 				Restore layout
 			</button>
 		{/if}
