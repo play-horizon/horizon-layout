@@ -126,6 +126,7 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 		removeView(config, id);
 		pages = pages.filter((p) => p.id !== id);
 		views.delete(id);
+		forgetBlockedPopout(id);
 	}
 
 	// Floats a view in front of the others, each new one a little lower and to the right.
@@ -136,6 +137,18 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 
 	const popoutOrigins = new PopoutOrigins();
 
+	/** The views whose popout the browser blocked, each named until it is popped out again. */
+	let blockedPopouts = $state<Id[]>([]);
+
+	function forgetBlockedPopout(viewId: Id) {
+		blockedPopouts = blockedPopouts.filter((id) => id !== viewId);
+	}
+
+	function popOut(viewId: Id) {
+		forgetBlockedPopout(viewId);
+		popoutOrigins.popOut(config, viewId);
+	}
+
 	// The default layout and the default constraints, which it meets: constraints changed since
 	// (a larger minimum, a smaller depth) could make it invalid.
 	function resetLayout() {
@@ -144,7 +157,7 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 		config = defaultConfig();
 		nextPageNumber = 1;
 		popoutOrigins.clear();
-		popoutBlockedTitle = undefined;
+		blockedPopouts = [];
 	}
 
 	/** Puts a popped-out view back where `popOut` found it. */
@@ -163,12 +176,10 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 		restorePoppedOutView(viewId);
 	}
 
-	/** Title of the view whose popout the browser blocked, shown until the layout is reset. */
-	let popoutBlockedTitle = $state<string | undefined>();
-
 	function onPopoutBlocked(viewId: Id) {
 		restorePoppedOutView(viewId);
-		popoutBlockedTitle = views.get(viewId)?.title ?? String(viewId);
+		forgetBlockedPopout(viewId);
+		blockedPopouts.push(viewId);
 	}
 
 	let kbBindings = $state<Record<ActionId, KeyboardShortcut>>(structuredClone(defaultBindings));
@@ -285,11 +296,7 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 {/snippet}
 
 {#snippet popoutButton(viewId: Id)}
-	<IconButton
-		icon={PopoutIcon}
-		label="Pop out"
-		onclick={() => popoutOrigins.popOut(config, viewId)}
-	/>
+	<IconButton icon={PopoutIcon} label="Pop out" onclick={() => popOut(viewId)} />
 {/snippet}
 
 {#snippet closeButton(viewId: Id)}
@@ -435,11 +442,12 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 			{onPopoutClose}
 			{onPopoutBlocked}
 		/>
-		{#if popoutBlockedTitle}
-			<p class="popout-blocked" role="status">
-				The browser blocked the {popoutBlockedTitle} window.
-			</p>
-		{/if}
+		<!-- Always on the page: some screen readers announce only what changes inside a status. -->
+		<div class="blocked-popouts" role="status">
+			{#each blockedPopouts as id (id)}
+				<p>The browser blocked the {views.get(id)?.title ?? id} window.</p>
+			{/each}
+		</div>
 		{#if config.maximizedView}
 			<button class="btn restore" onclick={() => (config.maximizedView = undefined)}>
 				Restore layout
@@ -647,11 +655,18 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 		box-shadow: var(--hl-floating-shadow);
 	}
 
-	.popout-blocked {
+	.blocked-popouts {
 		position: absolute;
 		bottom: 0.5rem;
 		left: 0.5rem;
 		z-index: 10;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.25rem;
+	}
+
+	.blocked-popouts p {
 		margin: 0;
 		padding: 0.4rem 0.6rem;
 		border: 1px solid var(--hl-border);
