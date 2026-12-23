@@ -1,14 +1,17 @@
 /**
- * The demo's saved state in `localStorage`: the main layout's config, its pages, its theme and
- * its options, read back at startup when the user left `Save to localStorage` on.
+ * The demo's saved state in `localStorage`: the main layout's config, its pages, its theme,
+ * its options and its keyboard bindings, read back at startup when the user left
+ * `Save to localStorage` on.
  * @module
  */
-import type { LayoutConfig } from '#lib/types.js';
+import type { KeyboardShortcut, LayoutConfig, Modifier } from '#lib/types.js';
 import { parseLayoutConfig, validateConfig } from '#lib/utils.js';
 import { pageKinds, type DemoPageDef, type PageKind } from './pages.js';
 import { ratioFormats, type RatioFormat } from './ratio-formats.js';
 import { themes } from './themes.js';
 import { DEFAULT_CONSTRAINTS, MAX_DEPTH, MAX_MIN_RATIO, MIN_DEPTH } from './constraints.js';
+import { defaultBindings } from './keyboard-actions.js';
+import { modifiers, type ActionId } from './KeyboardControls.svelte';
 
 const STORAGE_KEY = 'horizon-layout-demo-state';
 
@@ -26,6 +29,7 @@ export interface DemoState {
 	minHeightRatio: number;
 	maxDepth: number;
 	ratioFormat: RatioFormat;
+	bindings: Record<ActionId, KeyboardShortcut>;
 }
 
 /** The saved state, or null when there is none, saving is off, or it can't be read. */
@@ -122,8 +126,31 @@ export function parseDemoState(saved: Record<string, unknown>): DemoState | null
 		ratioFormat:
 			typeof ratioFormat === 'string' && ratioFormat in ratioFormats
 				? (ratioFormat as RatioFormat)
-				: 'percent'
+				: 'percent',
+		bindings: parseBindings(saved['bindings'])
 	};
+}
+
+/** Each action's saved shortcut, or its default when that shortcut is missing or malformed. */
+function parseBindings(saved: unknown): Record<ActionId, KeyboardShortcut> {
+	const source = isRecord(saved) ? saved : {};
+	const bindings = {} as Record<ActionId, KeyboardShortcut>;
+	for (const action of Object.keys(defaultBindings) as ActionId[]) {
+		bindings[action] = parseBinding(source[action], defaultBindings[action]);
+	}
+	return bindings;
+}
+
+function parseBinding(value: unknown, fallback: KeyboardShortcut): KeyboardShortcut {
+	if (!isRecord(value) || typeof value['key'] !== 'string') return { ...fallback };
+	const key = value['key'].trim();
+	if (!key) return { ...fallback };
+	const modifier = value['modifier'];
+	if (modifier === undefined || modifier === '') return { key };
+	if (typeof modifier === 'string' && (modifiers as readonly string[]).includes(modifier)) {
+		return { modifier: modifier as Modifier, key };
+	}
+	return { ...fallback };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

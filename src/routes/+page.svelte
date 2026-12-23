@@ -57,7 +57,7 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 	let maxDepth: number = $state(DEFAULT_CONSTRAINTS.maxDepth);
 	let ratioFormat = $state<RatioFormat>('percent');
 
-	/** Whether the layout, pages, theme and options persist in localStorage. */
+	/** Whether the layout, pages, theme, options and keyboard bindings persist in localStorage. */
 	let persistLayout = $state(false);
 
 	let formatRatio = $derived(ratioFormats[ratioFormat].format);
@@ -205,7 +205,8 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 			minWidthRatio,
 			minHeightRatio,
 			maxDepth,
-			ratioFormat
+			ratioFormat,
+			bindings: $state.snapshot(kbBindings)
 		};
 	}
 
@@ -223,6 +224,7 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 		minHeightRatio = state.minHeightRatio;
 		maxDepth = state.maxDepth;
 		ratioFormat = state.ratioFormat;
+		kbBindings = structuredClone(state.bindings);
 	}
 
 	function setPersist(enabled: boolean) {

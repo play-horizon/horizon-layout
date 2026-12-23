@@ -3,6 +3,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
+import { defaultBindings } from './keyboard-actions.js';
 import { parseDemoState } from './persistence.js';
 
 const nestedPage = { id: 'nested', title: 'Nested layout', kind: 'nested', persistent: true };
@@ -33,8 +34,38 @@ describe('parseDemoState', () => {
 			minWidthRatio: 0.1,
 			minHeightRatio: 0.2,
 			maxDepth: 6,
-			ratioFormat: 'percent'
+			ratioFormat: 'percent',
+			bindings: structuredClone(defaultBindings)
 		});
+	});
+
+	it('keeps valid keyboard bindings', () => {
+		const bindings = {
+			...structuredClone(defaultBindings),
+			cycleNext: { key: 'n' },
+			splitRight: { modifier: 'ctrl+alt', key: 's' }
+		};
+		expect(parseDemoState(saved({ bindings }))?.bindings).toEqual(bindings);
+	});
+
+	it('falls back to the default of a missing or malformed binding', () => {
+		const state = parseDemoState(
+			saved({
+				bindings: {
+					cycleNext: { key: 'n' },
+					cyclePrev: { key: '' },
+					deselect: 'Escape',
+					splitRight: { modifier: 'meta', key: 'ArrowRight' },
+					splitLeft: { modifier: 'alt' }
+				}
+			})
+		);
+		expect(state?.bindings.cycleNext).toEqual({ key: 'n' });
+		expect(state?.bindings.cyclePrev).toEqual(defaultBindings.cyclePrev);
+		expect(state?.bindings.deselect).toEqual(defaultBindings.deselect);
+		expect(state?.bindings.splitRight).toEqual(defaultBindings.splitRight);
+		expect(state?.bindings.splitLeft).toEqual(defaultBindings.splitLeft);
+		expect(state?.bindings.resizeMax).toEqual(defaultBindings.resizeMax);
 	});
 
 	it('keeps valid options and clamps the constraints', () => {
