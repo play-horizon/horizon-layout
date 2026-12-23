@@ -5,7 +5,7 @@
  */
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { flushSync, tick } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Page from './+page.svelte';
 
 /** Makes `window.open` return the window of a new iframe, and returns the iframes. */
@@ -24,11 +24,46 @@ function tabTitles(): string[] {
 	return screen.getAllByRole('tab').map((tab) => tab.textContent.trim());
 }
 
+/** jsdom has no `matchMedia`; the demo reads `prefers-color-scheme` once it mounts. */
+function defineMatchMedia(prefers: 'light' | 'dark'): void {
+	Object.defineProperty(window, 'matchMedia', {
+		configurable: true,
+		writable: true,
+		value: (query: string): MediaQueryList =>
+			({
+				matches:
+					query === '(prefers-color-scheme: light)'
+						? prefers === 'light'
+						: query === '(prefers-color-scheme: dark)'
+							? prefers === 'dark'
+							: false,
+				media: query,
+				onchange: null,
+				addListener() {},
+				removeListener() {},
+				addEventListener() {},
+				removeEventListener() {},
+				dispatchEvent() {
+					return false;
+				}
+			}) as MediaQueryList
+	});
+}
+
+function themeSelect(): HTMLSelectElement {
+	return screen.getByRole('combobox', { name: 'Theme' }) as HTMLSelectElement;
+}
+
+beforeEach(() => {
+	defineMatchMedia('dark');
+});
+
 afterEach(() => {
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 	localStorage.clear();
 	for (const frame of document.querySelectorAll('iframe')) frame.remove();
+	Reflect.deleteProperty(window, 'matchMedia');
 });
 
 describe('demo page', () => {
@@ -120,9 +155,40 @@ describe('demo page', () => {
 		expect(tabTitles()).toEqual(['Nested layout', 'Page 4']);
 		const save = screen.getByRole('checkbox', { name: 'Save to localStorage' }) as HTMLInputElement;
 		expect(save.checked).toBe(true);
-		expect((screen.getByRole('combobox', { name: 'Theme' }) as HTMLSelectElement).value).toBe(
-			'nord'
+		expect(themeSelect().value).toBe('nord');
+	});
+
+	it('opens in the light theme when nothing is saved and the system prefers light', async () => {
+		defineMatchMedia('light');
+		render(Page);
+		await tick();
+		expect(themeSelect().value).toBe('light');
+		expect(document.body.classList.contains('light')).toBe(true);
+	});
+
+	it('opens in the dark theme when nothing is saved and the system prefers dark', async () => {
+		defineMatchMedia('dark');
+		render(Page);
+		await tick();
+		expect(themeSelect().value).toBe('dark');
+		expect(document.body.classList.contains('theme-dark')).toBe(true);
+	});
+
+	it('keeps a saved theme whatever the system prefers', async () => {
+		defineMatchMedia('light');
+		localStorage.setItem(
+			'horizon-layout-demo-state',
+			JSON.stringify({
+				persist: true,
+				config: { root: { tabs: ['nested'], activeTabIndex: 0 } },
+				pages: [{ id: 'nested', title: 'Nested layout', kind: 'nested', persistent: true }],
+				theme: 'dark'
+			})
 		);
+		render(Page);
+		await tick();
+		expect(themeSelect().value).toBe('dark');
+		expect(document.body.classList.contains('theme-dark')).toBe(true);
 	});
 
 	it('saves the state while saving is on, and forgets it when turned off', async () => {
