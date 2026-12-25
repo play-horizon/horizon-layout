@@ -107,11 +107,12 @@ the lockfile alone, without installing anything, and list their findings in the 
   a held-back package can't be looked up. A dependency is held back only for a real blocker (a dependency of
   ours that doesn't support its new version yet), never to put off moving to it.
 
-GitHub pauses the scheduled workflows of a public repository after 60 days without activity;
-the Actions tab turns them back on.
-
 A failure is fixed by a pull request that updates the dependency (or, for a vulnerability with no
 fixed version yet, removes or replaces the affected package), released like any other change.
+
+A third one, **Keepalive** (`.github/workflows/keepalive.yml`), runs twice a month and enables the
+scheduled workflows again, since GitHub disables those of a public repository after 60 days without
+a commit.
 
 ## License
 
