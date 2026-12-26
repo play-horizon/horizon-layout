@@ -14,6 +14,7 @@ when it is taller than its pane.
 
 <script lang="ts">
 	import type { LayoutConfig } from '#lib/types.js';
+	import { floatingUsage, usage } from './usage-examples.js';
 
 	let {
 		kind,
@@ -50,41 +51,6 @@ when it is taller than its pane.
 		{ name: 'routes/', depth: 1 },
 		{ name: 'package.json', depth: 0 }
 	];
-
-	const floatingUsage = `import { findTabGroup, floatView } from 'horizon-layout';
-
-// Bring the docs to the front if they are open, float them otherwise.
-const group = findTabGroup(config, 'docs');
-if (group) group.activeTabIndex = group.tabs.indexOf('docs');
-else floatView(config, 'docs', { x: 80, y: 60, width: 420, height: 520 });`;
-
-	const usage = `<script lang="ts">
-  import { HorizonLayout } from 'horizon-layout';
-  import { SvelteMap } from 'svelte/reactivity';
-  import type { LayoutConfig } from 'horizon-layout';
-  import 'horizon-layout/horizon-layout.css';
-
-  const views = new SvelteMap([
-    ['editor', { title: 'Editor', snippet: editorSnippet }],
-    ['preview', { title: 'Preview', snippet: previewSnippet }]
-  ]);
-
-  let config = $state<LayoutConfig>({
-    root: {
-      direction: 'horizontal',
-      views: [
-        { tabs: ['editor'], activeTabIndex: 0 },
-        { tabs: ['preview'], activeTabIndex: 0 }
-      ],
-      splitPoints: [0.5]
-    }
-  });
-</${'script'}>
-
-{#snippet editorSnippet()}<MyEditor />{/snippet}
-{#snippet previewSnippet()}<MyPreview />{/snippet}
-
-<HorizonLayout bind:config {views} />`;
 </script>
 
 <!-- The layout scrolls a page taller than its pane (a tab group's content, a maximised view, a
