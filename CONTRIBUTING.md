@@ -12,6 +12,14 @@ license. Bug reports, fixes, docs and new keyboard controls are all welcome.
   write code. The component is headless and dependency-free; changes that add a
   runtime dependency are unlikely to be accepted.
 
+## What you can change
+
+| Welcome as a pull request                                                   | Open an issue first                                                                          | Kept by the maintainers                                                                          |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Bug fixes, tests, accessibility, keyboard controls, documentation, the demo | The public API (props, types, exports), the `LayoutConfig` format, CSS classes and variables | Runtime dependencies (there are none, on purpose), workflows, releases and versions, the licence |
+
+What the maintainers keep still welcomes issues: report the problem, and one of us fixes it.
+
 ## Setup
 
 Requirements: Node.js 26 and pnpm 12, the versions CI uses. `devEngines` in `package.json`
