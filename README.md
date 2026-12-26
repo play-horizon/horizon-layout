@@ -33,6 +33,11 @@ Requires Svelte 5.29 or later (the version that added `{@attach}`) as a peer dep
 
 ---
 
+## Developing
+
+To run the demo and the tests from a clone of this repository, follow
+[CONTRIBUTING.md](./CONTRIBUTING.md#setup).
+
 ## Upgrading from 1.x
 
 What changes from 1.0.5 to 2.0.0, where code written for 1.0.5 may need a change:
