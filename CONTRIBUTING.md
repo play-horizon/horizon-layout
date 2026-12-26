@@ -19,6 +19,8 @@ license. Bug reports, fixes, docs and new keyboard controls are all welcome.
 | Bug fixes, tests, accessibility, keyboard controls, documentation, the demo | The public API (props, types, exports), the `LayoutConfig` format, CSS classes and variables | Runtime dependencies (there are none, on purpose), workflows, releases and versions, the licence |
 
 What the maintainers keep still welcomes issues: report the problem, and one of us fixes it.
+When a pull request changes these files, GitHub asks us for a review
+([`CODEOWNERS`](./.github/CODEOWNERS)).
 
 ## Setup
 
