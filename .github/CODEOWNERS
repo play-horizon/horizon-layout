@@ -1,0 +1,9 @@
+# The files the maintainers keep (CONTRIBUTING.md, "What you can change"). GitHub asks the owners of a
+# file for a review when a pull request changes it.
+
+# Workflows, and this file
+/.github/workflows/ @onlymateo @rayan-mazouz @SunriseMyG
+/.github/CODEOWNERS @onlymateo @rayan-mazouz @SunriseMyG
+# Runtime dependencies, and the version, which starts a release
+/package.json @onlymateo @rayan-mazouz @SunriseMyG
+/LICENSE @onlymateo @rayan-mazouz @SunriseMyG
