@@ -1,17 +1,18 @@
 /**
- * Unit tests of the internal helpers: keyboard modifiers, drop target kinds and split-point
- * rounding.
+ * Unit tests of the internal helpers: the parents of a tree's nodes, keyboard modifiers, drop
+ * target kinds and split-point rounding.
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import {
 	dropTargetType,
+	fillNodeParentMap,
 	findControl,
 	getModifier,
 	roundSplitPoint,
 	roundSplitPoints
 } from './internal-utils.ts';
-import type { KeyboardControl, NodeConfig } from './types.ts';
+import type { KeyboardControl, NodeConfig, ParentEntry, SplitConfig } from './types.ts';
 
 describe('getModifier', () => {
 	it.each([
@@ -87,5 +88,32 @@ describe('roundSplitPoints', () => {
 		roundSplitPoints(tree);
 		expect(tree.splitPoints).toEqual([0.3]);
 		expect((tree.views[1] as { splitPoints: number[] }).splitPoints).toEqual([0.6667]);
+	});
+});
+
+describe('fillNodeParentMap', () => {
+	it('fills the map given with every node under the root', () => {
+		const inner: SplitConfig = {
+			direction: 'vertical',
+			splitPoints: [0.5],
+			views: [
+				{ tabs: ['b'], activeTabIndex: 0 },
+				{ tabs: ['c'], activeTabIndex: 0 }
+			]
+		};
+		const root: SplitConfig = {
+			direction: 'horizontal',
+			splitPoints: [0.5],
+			views: [{ tabs: ['a'], activeTabIndex: 0 }, inner]
+		};
+		const map = new Map<NodeConfig, ParentEntry>();
+
+		expect(fillNodeParentMap(map, root)).toBe(map);
+		expect([...map]).toEqual([
+			[root.views[0], { parent: root, index: 0 }],
+			[inner, { parent: root, index: 1 }],
+			[inner.views[0], { parent: inner, index: 0 }],
+			[inner.views[1], { parent: inner, index: 1 }]
+		]);
 	});
 });

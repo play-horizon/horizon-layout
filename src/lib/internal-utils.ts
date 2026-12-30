@@ -1,11 +1,11 @@
 /**
  * Small helpers and defaults shared by the library's components and its public utilities:
- * split-point rounding, matching keyboard controls, the direction of the page and drop targets.
- * Internal to the library.
+ * split-point rounding, the parents of a tree's nodes, matching keyboard controls, the direction
+ * of the page and drop targets. Internal to the library.
  * @module
  */
 import type { DropTarget } from './internal-types.ts';
-import type { KeyboardControl, Modifier, NodeConfig, SplitConfig } from './types.ts';
+import type { KeyboardControl, Modifier, NodeConfig, ParentEntry, SplitConfig } from './types.ts';
 
 /** The default minimum width of a pane, as a fraction of its horizontal split. */
 export const DEFAULT_MIN_WIDTH_RATIO = 0.1;
@@ -80,6 +80,22 @@ export function isRightToLeft(element: Element): boolean {
 export function isMirroredArrow(event: KeyboardEvent): boolean {
 	if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return false;
 	return isRightToLeft(event.currentTarget as Element);
+}
+
+/**
+ * Adds to `map` every node of the docked tree under `root`, `root` excepted, with the split
+ * holding it and its index there, and returns `map`.
+ */
+export function fillNodeParentMap<M extends Map<NodeConfig, ParentEntry>>(
+	map: M,
+	root: NodeConfig
+): M {
+	if (!('splitPoints' in root)) return map;
+	for (const [index, view] of root.views.entries()) {
+		map.set(view, { parent: root, index });
+		fillNodeParentMap(map, view);
+	}
+	return map;
 }
 
 /** Returns 'side' if the target is a side drop target, or 'tab' if it's a tab drop target. */
