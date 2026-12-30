@@ -72,6 +72,8 @@ group.
 		tabId: Id;
 		// The tab group and drop target currently being hovered over, or null.
 		hover: { tabGroup: TabGroupConfig; target: DropTarget } | null;
+		// Whether the tab was let go on what takes it: the drag's end alone doesn't say so.
+		isDropped: boolean;
 	};
 
 	let {
@@ -873,11 +875,18 @@ group.
 		if (dragData?.hover?.tabGroup === tabGroup) dragData.hover = null;
 	}
 
+	// Tells a tab let go over a drop zone from a drag cancelled there with Escape: Firefox ends the
+	// latter without a dragleave, so its zone stays the one hovered.
+	function noteDrop() {
+		if (dragData) dragData.isDropped = true;
+	}
+
 	// The browser drag of a tab in progress, from its dragstart to its end: the element it started
-	// from, what tells whether it ends outside its window, and the frame that takes the tab out of its
-	// group until that frame has run.
+	// from and its window (not this one in a view popped out), what tells whether it ends outside that
+	// window, and the frame that takes the tab out of its group until that frame has run.
 	interface TabDrag {
 		source: HTMLElement;
+		ownWindow: Window;
 		exit: DragExit;
 		startFrame: number | null;
 	}
@@ -908,14 +917,16 @@ group.
 		// The source element too: once the tab leaves its group, its element leaves the document,
 		// and the dragend fired at it no longer reaches the window.
 		const source = event.target as HTMLElement;
+		const ownWindow = source.ownerDocument.defaultView ?? window;
 		source.addEventListener('dragend', endTabDrag);
-		window.addEventListener('dragend', endTabDrag);
-		window.addEventListener('drop', endTabDrag);
+		ownWindow.addEventListener('dragend', endTabDrag);
+		ownWindow.addEventListener('drop', noteDrop, true);
+		ownWindow.addEventListener('drop', endTabDrag);
 
 		// Browsers cancel a drag whose source changes during its dragstart, so the tab leaves its
 		// group in the next frame.
-		const exit = trackDragExit(source.ownerDocument.defaultView ?? window);
-		const drag: TabDrag = { source, exit, startFrame: null };
+		const exit = trackDragExit(ownWindow);
+		const drag: TabDrag = { source, ownWindow, exit, startFrame: null };
 		drag.startFrame = requestAnimationFrame(() => {
 			drag.startFrame = null;
 			takeDraggedTab(tabGroup, tabId);
@@ -930,7 +941,12 @@ group.
 		if (!internalConfig || tabIndex === -1 || !isInLayout(tabGroup)) return;
 		const activeTabIndex = tabGroup.activeTabIndex;
 
-		dragData = { configBeforeDrag: cloneConfig(internalConfig), tabId, hover: null };
+		dragData = {
+			configBeforeDrag: cloneConfig(internalConfig),
+			tabId,
+			hover: null,
+			isDropped: false
+		};
 		tabGroup.tabs.splice(tabIndex, 1);
 		if (tabGroup.tabs.length > 0) {
 			if (activeTabIndex === tabIndex) {
@@ -951,7 +967,7 @@ group.
 	function endTabDrag(event?: DragEvent) {
 		const isOutside = event && tabDrag?.exit.isOutside(event);
 		stopTabDrag();
-		const draggedOut = isOutside && !dragData?.hover ? dragData?.tabId : undefined;
+		const draggedOut = isOutside && !dragData?.isDropped ? dragData?.tabId : undefined;
 		onDrop();
 		if (draggedOut !== undefined && event)
 			void tick().then(() => onTabDragOut?.(draggedOut, event));
@@ -962,8 +978,9 @@ group.
 	function stopTabDrag() {
 		if (!tabDrag) return;
 		tabDrag.source.removeEventListener('dragend', endTabDrag);
-		window.removeEventListener('dragend', endTabDrag);
-		window.removeEventListener('drop', endTabDrag);
+		tabDrag.ownWindow.removeEventListener('dragend', endTabDrag);
+		tabDrag.ownWindow.removeEventListener('drop', noteDrop, true);
+		tabDrag.ownWindow.removeEventListener('drop', endTabDrag);
 		tabDrag.exit.stop();
 		if (tabDrag.startFrame !== null) cancelAnimationFrame(tabDrag.startFrame);
 		tabDrag = null;
@@ -974,10 +991,10 @@ group.
 	function onDrop() {
 		if (!dragData) return;
 
-		const { tabId, configBeforeDrag, hover } = dragData;
+		const { tabId, configBeforeDrag, hover, isDropped } = dragData;
 		dragData = null;
 
-		if (hover) {
+		if (hover && isDropped) {
 			const { tabGroup, target } = hover;
 
 			if (target.tabIndex !== undefined) {

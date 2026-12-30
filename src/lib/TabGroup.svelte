@@ -146,13 +146,15 @@ Internal to HorizonLayout, rendered by LayoutNode for a docked group and by Floa
 	}
 
 	// The drop target under the pointer, shown as a drop hint. Drag events alone keep it right: the
-	// zone under the pointer gets a dragover every few hundred milliseconds at most, and the drag
-	// ends on it with a dragleave (cancelled) or a drop.
-	let hoverTarget = $state<DropTarget | null>(null);
+	// zone under the pointer gets a dragover every few hundred milliseconds at most, and leaving it or
+	// a drop clears it. So does the drag's end, all that Firefox tells of a drag cancelled on it.
+	let hoverTarget = $derived.by<DropTarget | null>(() => {
+		void isDragging;
+		return null;
+	});
 	// The config this group last reported as hovered, so the exit is reported for that object even
 	// once the config prop has changed.
 	let reportedConfig: TabGroupConfig | null = null;
-	let shownHover = $derived(isDragging ? hoverTarget : null);
 
 	function handleHoverExit() {
 		hoverTarget = null;
@@ -260,7 +262,7 @@ Internal to HorizonLayout, rendered by LayoutNode for a docked group and by Floa
 				{#each config.tabs as tabId, index (tabId)}
 					{@const tab = views.get(tabId)}
 					<div
-						class="{baseClass}__tab-drop-hint {baseClass}__tab-drop-hint--{index}{shownHover?.tabIndex ===
+						class="{baseClass}__tab-drop-hint {baseClass}__tab-drop-hint--{index}{hoverTarget?.tabIndex ===
 						index
 							? ` ${baseClass}__tab-drop-hint--hover`
 							: ''}"
@@ -311,7 +313,7 @@ Internal to HorizonLayout, rendered by LayoutNode for a docked group and by Floa
 				{/each}
 				<div
 					class="{baseClass}__tab-drop-hint {baseClass}__tab-drop-hint--{config.tabs
-						.length} {baseClass}__tab-drop-hint--end{shownHover?.tabIndex === config.tabs.length
+						.length} {baseClass}__tab-drop-hint--end{hoverTarget?.tabIndex === config.tabs.length
 						? ` ${baseClass}__tab-drop-hint--hover`
 						: ''}"
 					aria-hidden="true"
@@ -363,8 +365,8 @@ Internal to HorizonLayout, rendered by LayoutNode for a docked group and by Floa
 				></div>
 			{/each}
 		</div>
-		{#if shownHover?.side}
-			<div class="{baseClass}__drop-hint {baseClass}__drop-hint--{shownHover.side}"></div>
+		{#if hoverTarget?.side}
+			<div class="{baseClass}__drop-hint {baseClass}__drop-hint--{hoverTarget.side}"></div>
 		{/if}
 	{/if}
 </section>

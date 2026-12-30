@@ -208,12 +208,11 @@ describe('dragging a tab', () => {
 		expect(onTabDragOut).not.toHaveBeenCalled();
 	});
 
-	it('tells nothing of a tab let go outside that a drop zone took', async () => {
+	it('tells a tab let go outside, though the drop zone it left heard nothing of it', async () => {
 		const onTabDragOut = vi.fn();
 		const { state, container } = renderLayout(twoPanes(), onTabDragOut);
 		const source = await startDrag('Title of b');
 
-		// The zone hears nothing of the drag leaving it.
 		await fireEvent.dragOver(
 			groups(container)[1]!.querySelector('.horizon-layout-tabgroup__tab-drop-zone--end')!,
 			dataTransfer()
@@ -221,11 +220,8 @@ describe('dragging a tab', () => {
 		await fireEvent(source, dragEnd({ clientX: 1024, clientY: 10 }));
 		await tick();
 
-		expect((state.config.root as SplitConfig).views[1]).toEqual({
-			tabs: ['c', 'b'],
-			activeTabIndex: 1
-		});
-		expect(onTabDragOut).not.toHaveBeenCalled();
+		expect(state.config).toEqual(twoPanes());
+		expect(onTabDragOut).toHaveBeenCalledExactlyOnceWith('b', expect.any(Event));
 	});
 
 	it('leaves no listener of a drag on the window once it ended', async () => {
@@ -236,7 +232,7 @@ describe('dragging a tab', () => {
 
 		const ofDrag = ({ mock }: typeof added | typeof removed) =>
 			mock.calls.filter(([type]) => /^(drag|drop)/.test(type)).map(([type]) => type);
-		expect(ofDrag(added)).toHaveLength(5);
+		expect(ofDrag(added)).toHaveLength(6);
 		expect(ofDrag(removed).sort()).toEqual(ofDrag(added).sort());
 	});
 
@@ -261,6 +257,29 @@ describe('dragging a tab', () => {
 		await fireEvent(await start(), dragEnd({ clientX: 1600, clientY: 10 }));
 		await tick();
 		expect(onTabDragOut).toHaveBeenCalledOnce();
+		frame.remove();
+	});
+
+	it('takes a drop in a view popped out', async () => {
+		const { state, container } = renderLayout(twoPanes());
+		const frame = document.body.appendChild(document.createElement('iframe'));
+		frame.contentDocument!.body.append(container);
+		// The layout is in the frame, where the queries of `screen` don't look.
+		const source = within(container).getByRole('tab', { name: 'Title of b' });
+		await fireEvent.dragStart(source, { dataTransfer: fakeDataTransfer() });
+		await nextFrame();
+		const zone = groups(container)[1]!.querySelector(
+			'.horizon-layout-tabgroup__tab-drop-zone--end'
+		)!;
+		await fireEvent.dragOver(zone, dataTransfer());
+		await fireEvent.drop(zone, dataTransfer());
+		await fireEvent.dragEnd(source);
+		await tick();
+
+		expect((state.config.root as SplitConfig).views[1]).toEqual({
+			tabs: ['c', 'b'],
+			activeTabIndex: 1
+		});
 		frame.remove();
 	});
 
@@ -322,6 +341,22 @@ describe('dragging a tab', () => {
 
 		await fireEvent.drop(window, dataTransfer());
 		expect(state.config).toEqual({ root: { tabs: ['a', 'b', 'c'], activeTabIndex: 0 } });
+	});
+
+	it('puts it back when the drag is cancelled over a drop zone, with no dragleave', async () => {
+		const { state, container } = renderLayout(twoPanes());
+		const source = await startDrag('Title of b');
+		const zone = groups(container)[1]!.querySelector('.horizon-layout-tabgroup__drop-zone--right')!;
+		await fireEvent.dragOver(zone, dataTransfer());
+		expect(container.querySelector('.horizon-layout-tabgroup__drop-hint--right')).not.toBeNull();
+
+		await fireEvent.dragEnd(source);
+
+		expect(state.config).toEqual(twoPanes());
+
+		// Nor does the next drag show the hint of the one before.
+		await startDrag('Title of b');
+		expect(container.querySelector('[class*="drop-hint--right"]')).toBeNull();
 	});
 
 	it('doesn’t start when the config outside moved the tab before its first frame', async () => {
