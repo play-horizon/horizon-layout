@@ -1,15 +1,15 @@
 /**
  * Component tests of dragging tabs in HorizonLayout, rendered in jsdom through `LayoutHarness`
  * (src/test) with synthetic drag events: dropping a tab on a tab bar or on a side of a group,
- * cancelling, and the layout changing outside in the middle of a drag.
+ * cancelling, letting it go outside the window, and the layout changing outside in the middle of a drag.
  * @module
  */
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
-import { flushSync } from 'svelte';
+import { flushSync, tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeDataTransfer } from '../test/drag.ts';
 import LayoutHarness from '../test/LayoutHarness.svelte';
-import type { LayoutConfig, SplitConfig } from './types.ts';
+import type { Id, LayoutConfig, SplitConfig } from './types.ts';
 
 function twoPanes(): LayoutConfig {
 	return {
@@ -25,7 +25,7 @@ function twoPanes(): LayoutConfig {
 }
 
 /** Renders the harness with a config and view ids held in `$state`, and returns them. */
-function renderLayout(initial: LayoutConfig) {
+function renderLayout(initial: LayoutConfig, onTabDragOut?: (id: Id, event: DragEvent) => void) {
 	const state = $state({ config: initial, ids: ['a', 'b', 'c', 'd'], minWidthRatio: 0.1 });
 	const { container } = render(LayoutHarness, {
 		props: {
@@ -40,7 +40,8 @@ function renderLayout(initial: LayoutConfig) {
 			},
 			get minWidthRatio() {
 				return state.minWidthRatio;
-			}
+			},
+			onTabDragOut
 		}
 	});
 	return { state, container };
@@ -66,6 +67,11 @@ async function startDrag(title: string) {
 	await nextFrame();
 	flushSync();
 	return element;
+}
+
+/** The end of a drag at a point: a mouse event, since jsdom has no `DragEvent` to carry one. */
+function dragEnd(at: MouseEventInit) {
+	return new MouseEvent('dragend', { bubbles: true, ...at });
 }
 
 /** The tab groups (`<section>`), in document order. */
@@ -158,6 +164,104 @@ describe('dragging a tab', () => {
 		expect(state.config).toEqual(twoPanes());
 		expect(within(groups(container)[0]!).getByRole('tab', { name: 'Title of b' })).toBeTruthy();
 		expect(container.querySelector('.horizon-layout-tabgroup__drop-zones')).toBeNull();
+	});
+
+	it('puts it back, then tells that it was let go outside the window', async () => {
+		let tabThen: HTMLElement | null = null;
+		const onTabDragOut = vi.fn(() => {
+			tabThen = screen.queryByRole('tab', { name: 'Title of b' });
+		});
+		const { state } = renderLayout(twoPanes(), onTabDragOut);
+		const source = await startDrag('Title of b');
+
+		// jsdom's window is 1024 × 768 px.
+		const end = dragEnd({ clientX: 1024, clientY: 10 });
+		await fireEvent(source, end);
+		await tick();
+
+		expect(onTabDragOut).toHaveBeenCalledExactlyOnceWith('b', end);
+		expect(tabThen).not.toBeNull();
+		expect(state.config).toEqual(twoPanes());
+	});
+
+	it('tells nothing of a drag cancelled in the window', async () => {
+		const onTabDragOut = vi.fn();
+		renderLayout(twoPanes(), onTabDragOut);
+
+		await fireEvent(await startDrag('Title of b'), dragEnd({ clientX: 1023, clientY: 767 }));
+		await tick();
+
+		expect(onTabDragOut).not.toHaveBeenCalled();
+	});
+
+	it('tells nothing of a tab dropped on the layout', async () => {
+		const onTabDragOut = vi.fn();
+		const { container } = renderLayout(twoPanes(), onTabDragOut);
+		const source = await startDrag('Title of b');
+
+		await dropOn(
+			groups(container)[1]!.querySelector('.horizon-layout-tabgroup__tab-drop-zone--end')!
+		);
+		await fireEvent(source, dragEnd({ clientX: 10, clientY: 10 }));
+		await tick();
+
+		expect(onTabDragOut).not.toHaveBeenCalled();
+	});
+
+	it('tells nothing of a tab let go outside that a drop zone took', async () => {
+		const onTabDragOut = vi.fn();
+		const { state, container } = renderLayout(twoPanes(), onTabDragOut);
+		const source = await startDrag('Title of b');
+
+		// The zone hears nothing of the drag leaving it.
+		await fireEvent.dragOver(
+			groups(container)[1]!.querySelector('.horizon-layout-tabgroup__tab-drop-zone--end')!,
+			dataTransfer()
+		);
+		await fireEvent(source, dragEnd({ clientX: 1024, clientY: 10 }));
+		await tick();
+
+		expect((state.config.root as SplitConfig).views[1]).toEqual({
+			tabs: ['c', 'b'],
+			activeTabIndex: 1
+		});
+		expect(onTabDragOut).not.toHaveBeenCalled();
+	});
+
+	it('leaves no listener of a drag on the window once it ended', async () => {
+		renderLayout(twoPanes());
+		const added = vi.spyOn(window, 'addEventListener');
+		const removed = vi.spyOn(window, 'removeEventListener');
+		await fireEvent.dragEnd(await startDrag('Title of b'));
+
+		const ofDrag = ({ mock }: typeof added | typeof removed) =>
+			mock.calls.filter(([type]) => /^(drag|drop)/.test(type)).map(([type]) => type);
+		expect(ofDrag(added)).toHaveLength(5);
+		expect(ofDrag(removed).sort()).toEqual(ofDrag(added).sort());
+	});
+
+	it("goes by the size of the tab's own window, in a view popped out", async () => {
+		const onTabDragOut = vi.fn();
+		const { container } = renderLayout(twoPanes(), onTabDragOut);
+		const frame = document.body.appendChild(document.createElement('iframe'));
+		Object.assign(frame.contentWindow!, { innerWidth: 1600, innerHeight: 900 });
+		frame.contentDocument!.body.append(container);
+		// The layout is in the frame, where the queries of `screen` don't look.
+		const start = async () => {
+			const source = within(container).getByRole('tab', { name: 'Title of b' });
+			await fireEvent.dragStart(source, { dataTransfer: fakeDataTransfer() });
+			await nextFrame();
+			return source;
+		};
+
+		await fireEvent(await start(), dragEnd({ clientX: 1200, clientY: 10 }));
+		await tick();
+		expect(onTabDragOut).not.toHaveBeenCalled();
+
+		await fireEvent(await start(), dragEnd({ clientX: 1600, clientY: 10 }));
+		await tick();
+		expect(onTabDragOut).toHaveBeenCalledOnce();
+		frame.remove();
 	});
 
 	it('leaves the tab in place when the drag ends before its first frame', async () => {

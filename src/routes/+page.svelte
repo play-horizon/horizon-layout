@@ -457,6 +457,7 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 			{keyboardControls}
 			tabgroupControls={[dockButton, maximizeButton]}
 			{onPopoutClose}
+			onTabDragOut={popOut}
 			{onPopoutBlocked}
 		/>
 		<!-- Always on the page: some screen readers announce only what changes inside a status. -->

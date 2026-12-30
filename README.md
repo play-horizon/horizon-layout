@@ -205,6 +205,7 @@ update as, deleting it from the map; a config still showing a deleted view is in
 | `formatRatioForAria`  | `(n: number) => number`       | `50.00`               | Format a split ratio for `aria-valuenow`.                                                                                                                                      |
 | `onPopoutClose`       | `(id: Id) => void`            | —                     | Called when the user closes a popout window, once `config.popouts` no longer lists it.                                                                                         |
 | `onPopoutBlocked`     | `(id: Id) => void`            | —                     | Called when the browser blocks a popout after the fallback timeout, once `config.popouts` no longer lists it. If omitted, the tab is moved into the main layout automatically. |
+| `onTabDragOut`        | `(id, event) => void`         | —                     | Called when a dragged tab is let go outside the window, with the `DragEvent` that ended the drag (see [Dragging a tab out](#dragging-a-tab-out)).                              |
 | `baseClass`           | `string`                      | `"horizon-layout"`    | Root CSS class and BEM prefix for all generated elements.                                                                                                                      |
 | `skipValidation`      | `boolean`                     | `false`               | Skip config validation on every update (use after pre-validating with `validateConfig`).                                                                                       |
 
@@ -654,6 +655,37 @@ Add a view id to `config.popouts` and HorizonLayout opens a new browser window w
 // Open a popout programmatically:
 config.popouts = [...(config.popouts ?? []), 'myViewId'];
 ```
+
+### Dragging a tab out
+
+When the user drags a tab and lets it go outside the window it is in, the tab goes back where it was, then `onTabDragOut` is called with the view's id and the `DragEvent` that ended the drag. Open the view in a popout, for example:
+
+```svelte
+<script lang="ts">
+	const floatBack = (id: Id) => floatView(config, id, { x: 40, y: 40, width: 360, height: 240 });
+</script>
+
+<HorizonLayout
+	bind:config
+	{views}
+	onTabDragOut={(id) => {
+		removeView(config, id);
+		config.popouts = [...(config.popouts ?? []), id];
+	}}
+	onPopoutClose={floatBack}
+	onPopoutBlocked={floatBack}
+/>
+```
+
+Here, a view whose window is closed floats over the layout, until the user docks it.
+
+What the browser doesn't tell:
+
+- **A long drag can't open a popout.** A browser lets a page open a window for a few seconds after the user pressed the button, about 5 in Chrome. Past that, the popout is blocked, and `onPopoutBlocked` says where the view goes instead (see [Blocked popouts](#blocked-popouts)). An Electron app has no such limit.
+- **Where the tab was let go.** The event's `screenX` and `screenY` say so on Windows, macOS and X11. On Wayland, a page knows nothing of the pointer outside its window: they are the last ones inside it.
+- **Whether something took the tab.** `event.dataTransfer.dropEffect` can be `move` though nothing did, when the pointer left the window straight from one of the layout's drop zones. A drag cancelled with Escape while the pointer is outside looks like a tab let go there too: both call `onTabDragOut`.
+
+Outside the window is outside the page: over the browser's own toolbar too and, for a page in an iframe, outside the iframe.
 
 ### Blocked popouts
 
