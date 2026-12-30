@@ -9,7 +9,7 @@ lifecycle. Its `focusView` function, reached through `bind:this`, gives the focu
 group.
 -->
 <script lang="ts">
-	import { mount, onDestroy, tick, unmount, untrack, type Snippet } from 'svelte';
+	import { getAllContexts, mount, onDestroy, tick, unmount, untrack, type Snippet } from 'svelte';
 	import type {
 		FloatingControlData,
 		FloatingGroupConfig,
@@ -1009,6 +1009,10 @@ group.
 
 	const POPOUT_BLOCKED_TIMEOUT_MS = 500;
 
+	// A popout opened on a retry is mounted from an animation frame, outside any component, where a
+	// view would read no context.
+	const contexts = getAllContexts();
+
 	// The open popout windows, and the time (ms) each popout the browser blocks was first blocked
 	// at. Deliberately plain Maps: nothing renders them, and the effect below, which keeps them in
 	// line with the config, would otherwise depend on the state it writes.
@@ -1135,6 +1139,7 @@ group.
 
 		const mountedContent = mount(HorizonPopoutContent, {
 			target: popoutWindow.document.body,
+			context: contexts,
 			// Getters, so the window follows its view (a new title, in another language) and baseClass.
 			// A view gone from `views` leaves the window showing the last one it had.
 			props: {

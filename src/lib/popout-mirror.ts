@@ -1,19 +1,21 @@
 /**
  * Keeps a popout window's document looking like the page that opened it: a copy of each of the
- * page's stylesheets (`<link rel="stylesheet">` and `<style>`), in the page's order, and the theme
- * and language its `<html>` and `<body>` carry (their `class`, `lang`, `dir` and `data-*`
- * attributes, and the CSS custom properties of their inline style). `MutationObserver`s on the
- * page bring in the styles added, changed or removed after the window opened, and every change of
- * that theme. Internal to HorizonLayout, which mirrors each popout it opens and stops when the
- * popout closes.
+ * page's stylesheets (`<link rel="stylesheet">` and `<style>`) and of its
+ * `<meta name="text-scale">`, in the page's order, the theme and language its `<html>` and `<body>`
+ * carry (their `class`, `lang`, `dir` and `data-*` attributes, and the CSS custom properties of
+ * their inline style), and the font size set inline on `<html>`, which every `rem` is a multiple of.
+ * `MutationObserver`s on the page bring in what is added, changed or removed after the window
+ * opened. Internal to HorizonLayout, which mirrors each popout it opens and stops when the popout
+ * closes.
  * @module
  */
 
-const STYLE_SELECTOR = 'link[rel~="stylesheet"], style';
+// The stylesheets, and the meta with which a page's text follows the size the system gives text.
+const STYLE_SELECTOR = 'link[rel~="stylesheet"], style, meta[name="text-scale"]';
 
-type StyleElement = HTMLLinkElement | HTMLStyleElement;
+type StyleElement = HTMLLinkElement | HTMLStyleElement | HTMLMetaElement;
 
-// What changes a stylesheet: its text, its attributes, its children.
+// What changes one of them: its text, its attributes, its children.
 const STYLE_CHANGES: MutationObserverInit = {
 	subtree: true,
 	childList: true,
@@ -22,7 +24,8 @@ const STYLE_CHANGES: MutationObserverInit = {
 };
 
 /**
- * Mirrors the styles of `source`, and the theme and language of its `<html>` and `<body>`, into
+ * Mirrors the styles of `source`, the size of its text (its `<meta name="text-scale">`, and the font
+ * size set inline on its `<html>`), and the theme and language of its `<html>` and `<body>`, into
  * `target` now, and on every later change, until the returned function is called. The rest of the
  * page's state stays in the page: the other inline styles of `<body>` (a modal's
  * `pointer-events: none` or scroll lock) would freeze the window. Styles set only through the
@@ -33,9 +36,9 @@ export function mirrorPage(source: Document, target: Document): () => void {
 
 	// What can change a style or the theme is observed, not every change of the page, whose
 	// attributes and text change all the time (a resize rewrites pane sizes on every pointer
-	// move): the head; the nodes added to or removed from the page, anywhere; each stylesheet and
-	// link outside the head (a link may become a stylesheet); and the attributes of <html> and
-	// <body>, the body being observed again when it is replaced.
+	// move): the head; the nodes added to or removed from the page, anywhere; each stylesheet,
+	// text-scale meta and link outside the head (a link may become a stylesheet); and the attributes
+	// of <html> and <body>, the body being observed again when it is replaced.
 	let observedBody: HTMLElement | null = null;
 	const styleObserver = new MutationObserver((records) => {
 		if (source.body !== observedBody) observeBody();
@@ -67,13 +70,19 @@ export function mirrorPage(source: Document, target: Document): () => void {
 			previous = clone;
 		}
 		// Observing a node again only replaces its options.
-		for (const element of source.querySelectorAll('link, style')) {
+		for (const element of source.querySelectorAll('link, style, meta[name="text-scale"]')) {
 			if (!source.head.contains(element)) styleObserver.observe(element, STYLE_CHANGES);
 		}
 	}
 
 	function syncTheme() {
 		copyTheme(source.documentElement, target.documentElement);
+		const { style } = source.documentElement;
+		target.documentElement.style.setProperty(
+			'font-size',
+			style.getPropertyValue('font-size'),
+			style.getPropertyPriority('font-size')
+		);
 		if (source.body) copyTheme(source.body, target.body);
 	}
 
@@ -166,17 +175,17 @@ function customProperties(
 	return properties;
 }
 
-// Whether `record` adds, removes or changes a stylesheet, or a link that may become one: the text
-// of a `<style>`, an attribute of a link or a style (href, rel, media, `disabled`), or a node
-// holding one. Any link counts, so the sync puts a new one under observation and a stylesheet
-// whose rel changes is dropped.
+// Whether `record` adds, removes or changes a stylesheet, a meta, or a link that may become a
+// stylesheet: the text of a `<style>`, an attribute of a link, a style or a meta (href, rel, media,
+// `disabled`, content), or a node holding one. Any link counts, so the sync puts a new one under
+// observation and a stylesheet whose rel changes is dropped.
 function touchesStyles(record: MutationRecord): boolean {
 	const target = record.target instanceof Element ? record.target : record.target.parentElement;
-	if (target instanceof HTMLLinkElement || target?.closest('style')) return true;
+	if (target instanceof HTMLLinkElement || target?.closest('style, meta')) return true;
 	if (record.type !== 'childList') return false;
 	return [...record.addedNodes, ...record.removedNodes].some(
 		(node) =>
 			node instanceof Element &&
-			(node.matches('link, style') || !!node.querySelector('link, style'))
+			(node.matches('link, style, meta') || !!node.querySelector('link, style, meta'))
 	);
 }

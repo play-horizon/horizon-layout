@@ -189,6 +189,63 @@ describe('mirrorPage', () => {
 		expect(target.body.hasAttribute('data-theme')).toBe(false);
 	});
 
+	it('follows the font size set on html, which the rem lengths are in', async () => {
+		const { source, target } = mirrored();
+		source.documentElement.style.fontSize = '120%';
+		await settle();
+		expect(target.documentElement.style.fontSize).toBe('120%');
+
+		source.documentElement.style.setProperty('font-size', '18px', 'important');
+		await settle();
+		expect(target.documentElement.style.getPropertyValue('font-size')).toBe('18px');
+		expect(target.documentElement.style.getPropertyPriority('font-size')).toBe('important');
+
+		source.documentElement.style.removeProperty('font-size');
+		await settle();
+		expect(target.documentElement.style.fontSize).toBe('');
+	});
+
+	it("follows the meta that scales the text with the system's", async () => {
+		const source = document.implementation.createHTMLDocument('page');
+		const meta = source.createElement('meta');
+		meta.name = 'text-scale';
+		meta.content = 'scale';
+		const viewport = source.createElement('meta');
+		viewport.name = 'viewport';
+		source.head.append(viewport, meta);
+		const target = document.implementation.createHTMLDocument('');
+		stops.push(mirrorPage(source, target));
+		const contents = () => [...target.querySelectorAll('meta')].map(({ content }) => content);
+		expect(contents()).toEqual(['scale']);
+
+		meta.content = 'legacy';
+		await settle();
+		expect(contents()).toEqual(['legacy']);
+
+		meta.remove();
+		await settle();
+		expect(contents()).toEqual([]);
+
+		source.head.append(meta);
+		await settle();
+		expect(contents()).toEqual(['legacy']);
+	});
+
+	it('follows a text-scale meta outside the head', async () => {
+		const { source, target } = mirrored();
+		const meta = source.createElement('meta');
+		meta.name = 'text-scale';
+		meta.content = 'scale';
+		source.body.append(meta);
+		await settle();
+		const copy = () => target.head.querySelector<HTMLMetaElement>('meta[name="text-scale"]');
+		expect(copy()?.content).toBe('scale');
+
+		meta.content = 'legacy';
+		await settle();
+		expect(copy()?.content).toBe('legacy');
+	});
+
 	it('leaves the rest of the page state out: a modal’s inline styles on the body', async () => {
 		const { source, target } = mirrored();
 

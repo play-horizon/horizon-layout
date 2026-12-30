@@ -1,8 +1,8 @@
 /**
  * Component tests of HorizonLayout's popout windows, rendered in jsdom with `window.open`
  * stubbed: opening them, the page's styles and theme they follow (and how the default theme draws
- * their content), closing them from the config, from the window or by unmounting, and the
- * fallback for windows the browser blocks.
+ * their content), the contexts their view reads, closing them from the config, from the window or by
+ * unmounting, and the fallback for windows the browser blocks.
  * @module
  */
 import { render } from '@testing-library/svelte';
@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { createRawSnippet, flushSync } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import ContextHarness from '../test/ContextHarness.svelte';
 import HorizonLayout from './HorizonLayout.svelte';
 import type { Id, LayoutConfig, TabGroupConfig, View } from './types.ts';
 
@@ -84,6 +85,15 @@ describe('popouts', () => {
 		expect(open).toHaveBeenCalledTimes(1);
 		expect(popup.document.title).toBe('Title of b');
 		expect(popup.document.body.textContent).toContain('Body of b');
+	});
+
+	it('give their view the contexts it has in the page, when opened on a retry', async () => {
+		const popup = new FakePopup();
+		const open = stubOpen(null, popup);
+		render(ContextHarness, { value: 'shared' });
+		await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+
+		expect(popup.document.body.textContent).toContain('Context: shared');
 	});
 
 	it('show their view on a background, scrolling, with no body margin, in the default theme', () => {
