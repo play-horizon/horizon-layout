@@ -23,7 +23,8 @@ import {
 	simplifyTabGroup
 } from '#lib/utils.js';
 import type { ActionId } from './KeyboardControls.svelte';
-import { depthOf, firstTabGroup, lastTabGroup } from './layout-tree.js';
+import { firstTabGroup, lastTabGroup } from '#lib/layout-tree.js';
+import { depthOf } from './layout-depth.js';
 
 type Direction = 'left' | 'right' | 'up' | 'down';
 type SplitData = { config: SplitConfig; index: number };

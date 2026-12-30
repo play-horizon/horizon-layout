@@ -9,7 +9,7 @@ the layout never shows its error state.
 	import type { LayoutConfig, NodeConfig, SplitConfig } from '#lib/types.js';
 	import { nodeConfigType } from '#lib/utils.js';
 	import { MAX_DEPTH, MAX_MIN_RATIO, MIN_DEPTH } from './constraints.js';
-	import { depthOf } from './layout-tree.js';
+	import { depthOf } from './layout-depth.js';
 
 	let {
 		config = $bindable(),

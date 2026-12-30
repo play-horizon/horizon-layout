@@ -8,7 +8,7 @@
  */
 import { tick } from 'svelte';
 import type { FloatingGroupConfig, Id, LayoutConfig } from '#lib/types.js';
-import { lastTabGroup } from './layout-tree.js';
+import { lastTabGroup } from '#lib/layout-tree.js';
 
 /** The floating group showing view `id` in `config`, if it floats. */
 export function floatingGroupOf(config: LayoutConfig, id: Id): FloatingGroupConfig | undefined {

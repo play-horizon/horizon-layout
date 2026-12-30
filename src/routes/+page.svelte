@@ -12,7 +12,7 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 	import './demo-themes.css';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { createRawSnippet, mount, onMount, tick, unmount } from 'svelte';
-	import { cloneConfig, floatView, removeView, validateConfig } from '#lib/utils.js';
+	import { cloneConfig, floatView, removeView } from '#lib/utils.js';
 	import { themes, themeClassMap } from './themes.js';
 	import DemoPage from './DemoPage.svelte';
 	import NestedDemo from './NestedDemo.svelte';
@@ -28,10 +28,10 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 	import PopoutIcon from '~icons/mingcute/external-link-line';
 	import DockIcon from '~icons/mingcute/arrow-to-down-line';
 	import { defaultConfig, defaultPages, highestPageNumber, type DemoPageDef } from './pages.js';
-	import { lastTabGroup } from './layout-tree.js';
+	import { lastTabGroup } from '#lib/layout-tree.js';
 	import { DEFAULT_CONSTRAINTS } from './constraints.js';
 	import { dockAtEnd, floatingGroupOf, focusTabListOf } from './dock.js';
-	import { PopoutOrigins } from './popout-origins.js';
+	import { PopoutOrigins } from '#lib/popout-origins.js';
 	import {
 		buildKeyboardControls,
 		defaultBindings,
@@ -151,7 +151,7 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 		floatView(config, viewId, { x: 80 + offset, y: 60 + offset, width: 380, height: 260 });
 	}
 
-	const popoutOrigins = new PopoutOrigins();
+	let popoutOrigins = new PopoutOrigins();
 
 	/** The views whose popout the browser blocked, each named until it is popped out again. */
 	let blockedPopouts = $state<Id[]>([]);
@@ -172,20 +172,13 @@ actions, docking a floating group and the popout bookkeeping live in their own m
 		({ minWidthRatio, minHeightRatio, maxDepth } = DEFAULT_CONSTRAINTS);
 		config = defaultConfig();
 		nextPageNumber = 1;
-		popoutOrigins.clear();
+		popoutOrigins = new PopoutOrigins();
 		blockedPopouts = [];
 	}
 
 	/** Puts a popped-out view back where `popOut` found it. */
 	function restorePoppedOutView(viewId: Id) {
-		popoutOrigins.restore(config, viewId, (candidate) => {
-			try {
-				validateConfig(candidate, views, { minWidthRatio, minHeightRatio, maxDepth });
-				return true;
-			} catch {
-				return false;
-			}
-		});
+		popoutOrigins.restore(config, viewId, views, { minWidthRatio, minHeightRatio, maxDepth });
 	}
 
 	function onPopoutClose(viewId: Id) {

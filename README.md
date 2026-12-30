@@ -575,21 +575,22 @@ Pass `skipValidation` to `HorizonLayout` once you have confirmed the config is v
 
 Every helper is exported from `horizon-layout`, with a doc comment your editor shows.
 
-| Helper                                                                       | What it does                                                                          |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `parseLayoutConfig(value)`                                                   | Parses an unknown value into a `LayoutConfig` (see above).                            |
-| `validateConfig(config, views, options?)`                                    | Throws when `config` can't be shown (see above).                                      |
-| `cloneConfig(config)`                                                        | A deep copy that shares no object with `config`.                                      |
-| `areConfigsEquivalent(a, b)`                                                 | Whether two configs describe the same layout (popouts in any order).                  |
-| `findTabGroup(config, id)`                                                   | The tab group, docked or floating, that has the view as a tab.                        |
-| `floatView(config, id, rect)`, `removeView(config, id)`                      | Float a view, take it out of the layout (see [Floating panels](#floating-panels)).    |
-| `nodeConfigType(node)`                                                       | `'split'` or `'tabGroup'`.                                                            |
-| `buildNodeParentMap(root)`                                                   | A map from every node under `root` to the split holding it and its index there.       |
-| `simplifyTabGroup(group, parents, config)`                                   | Removes an emptied tab group and collapses the splits it leaves with one child.       |
-| `moveFloatingGroup(group, dx, dy, bounds)`                                   | Moves a floating group, keeping it inside the layout (for custom `floatingControls`). |
-| `resizeFloatingGroup(group, dw, dh, bounds)`                                 | Resizes a floating group from its bottom-right corner, keeping it inside the layout.  |
-| `clampFloatingRect(rect, bounds)`, `resizedRect(rect, edge, dx, dy, bounds)` | The rect a floating group is shown at, and a rect resized by one of its edges.        |
-| `FLOATING_MIN_WIDTH`, `FLOATING_MIN_HEIGHT`                                  | The smallest size a floating group is shown at (160 × 96 px).                         |
+| Helper                                                                       | What it does                                                                                |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `parseLayoutConfig(value)`                                                   | Parses an unknown value into a `LayoutConfig` (see above).                                  |
+| `validateConfig(config, views, options?)`                                    | Throws when `config` can't be shown (see above).                                            |
+| `cloneConfig(config)`                                                        | A deep copy that shares no object with `config`.                                            |
+| `areConfigsEquivalent(a, b)`                                                 | Whether two configs describe the same layout (popouts in any order).                        |
+| `findTabGroup(config, id)`                                                   | The tab group, docked or floating, that has the view as a tab.                              |
+| `floatView(config, id, rect)`, `removeView(config, id)`                      | Float a view, take it out of the layout (see [Floating panels](#floating-panels)).          |
+| `PopoutOrigins`                                                              | Remembers where popped-out views go back (see [Putting a view back](#putting-a-view-back)). |
+| `nodeConfigType(node)`                                                       | `'split'` or `'tabGroup'`.                                                                  |
+| `buildNodeParentMap(root)`                                                   | A map from every node under `root` to the split holding it and its index there.             |
+| `simplifyTabGroup(group, parents, config)`                                   | Removes an emptied tab group and collapses the splits it leaves with one child.             |
+| `moveFloatingGroup(group, dx, dy, bounds)`                                   | Moves a floating group, keeping it inside the layout (for custom `floatingControls`).       |
+| `resizeFloatingGroup(group, dw, dh, bounds)`                                 | Resizes a floating group from its bottom-right corner, keeping it inside the layout.        |
+| `clampFloatingRect(rect, bounds)`, `resizedRect(rect, edge, dx, dy, bounds)` | The rect a floating group is shown at, and a rect resized by one of its edges.              |
+| `FLOATING_MIN_WIDTH`, `FLOATING_MIN_HEIGHT`                                  | The smallest size a floating group is shown at (160 × 96 px).                               |
 
 ---
 
@@ -672,6 +673,43 @@ To handle blocked popouts yourself — for example to show a notification or dec
 		config.root = insertTabSomewhere(config.root, id);
 	}}
 />
+```
+
+### Putting a view back
+
+`PopoutOrigins` remembers where each view was as it is popped out, and puts it back there: at its place in its tab group, docked or floating; as a pane of its own beside the pane or the split it was next to; or floating where it was. It finds that place whichever of the view's neighbours are popped out too, and in whatever order the windows close. A pane has its size back when its neighbours haven't changed since, and otherwise as large a share of the one it goes beside. Take each view out with `popOut`, wherever it leaves the layout from, and keep one `PopoutOrigins` for as long as the config:
+
+```svelte
+<script lang="ts">
+	import { HorizonLayout, PopoutOrigins, type Id } from 'horizon-layout';
+
+	const origins = new PopoutOrigins();
+
+	function putBack(id: Id) {
+		origins.restore(config, id, views);
+	}
+</script>
+
+{#snippet popOutButton(id: Id)}
+	<button aria-label="Pop out" onclick={() => origins.popOut(config, id)}>⧉</button>
+{/snippet}
+
+<HorizonLayout
+	bind:config
+	{views}
+	tabgroupControls={[popOutButton]}
+	onPopoutClose={putBack}
+	onPopoutBlocked={putBack}
+/>
+```
+
+A view gets a pane of its own back only when the layout stays valid (see `validateConfig`): when there is no room left for one, it becomes a tab beside its neighbour. If you set `minWidthRatio`, `minHeightRatio` or `maxDepth` on HorizonLayout, pass them to `restore` too, as its last argument.
+
+The places are kept in memory only: after a reload, a view that the saved config lists in `popouts` goes back as the last tab of the layout. To save the layout with every view in its place instead, call `restore` on a copy, for each view popped out:
+
+```ts
+const saved = cloneConfig(config);
+for (const id of config.popouts ?? []) origins.restore(saved, id, views);
 ```
 
 ---
