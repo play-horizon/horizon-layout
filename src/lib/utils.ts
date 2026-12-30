@@ -10,6 +10,7 @@ import {
 	DEFAULT_MIN_WIDTH_RATIO,
 	DEFAULT_MIN_HEIGHT_RATIO,
 	DEFAULT_MAX_DEPTH,
+	fillNodeParentMap,
 	roundSplitPoint
 } from './internal-utils.ts';
 import type {
@@ -88,20 +89,7 @@ export function nodeConfigType(config: NodeConfig): 'split' | 'tabGroup' {
  * tree changes.
  */
 export function buildNodeParentMap(root: NodeConfig): SvelteMap<NodeConfig, ParentEntry> {
-	const map = new SvelteMap<NodeConfig, ParentEntry>();
-
-	function walk(node: NodeConfig, parent: ParentEntry | null = null) {
-		if (parent) map.set(node, parent);
-		if (nodeConfigType(node) === 'split') {
-			const split = node as SplitConfig;
-			for (let i = 0; i < split.views.length; i++) {
-				walk(split.views[i]!, { parent: split, index: i });
-			}
-		}
-	}
-
-	walk(root);
-	return map;
+	return fillNodeParentMap(new SvelteMap<NodeConfig, ParentEntry>(), root);
 }
 
 function areTabGroupConfigsEquivalent(

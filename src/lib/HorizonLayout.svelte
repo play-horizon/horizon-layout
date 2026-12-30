@@ -28,9 +28,8 @@ group.
 	import HorizonFloatingGroup from './FloatingGroup.svelte';
 	import HorizonLayoutNode from './LayoutNode.svelte';
 	import HorizonPopoutContent from './PopoutContent.svelte';
-	import { SvelteMap } from 'svelte/reactivity';
+	import type { SvelteMap } from 'svelte/reactivity';
 	import {
-		buildNodeParentMap,
 		simplifyTabGroup,
 		areConfigsEquivalent,
 		nodeConfigType,
@@ -45,6 +44,7 @@ group.
 	} from './internal-utils.ts';
 	import {
 		dropTargetType,
+		fillNodeParentMap,
 		isMirroredArrow,
 		isRightToLeft,
 		roundSplitPoint,
@@ -410,9 +410,11 @@ group.
 	// it has the advantage of being simpler than
 	// incrementally maintaining the map during tree mutations
 	// or using a cache with complex invalidation logic.
-	let nodeParentMap: SvelteMap<NodeConfig, ParentEntry> = $derived(
-		internalConfig?.root ? buildNodeParentMap(internalConfig.root) : new SvelteMap()
-	);
+	// The map is a plain one: Svelte before 5.34.8 refuses to fill a `SvelteMap` in a `$derived`.
+	let nodeParentMap: ReadonlyMap<NodeConfig, ParentEntry> = $derived.by(() => {
+		const map = new Map<NodeConfig, ParentEntry>();
+		return internalConfig?.root ? fillNodeParentMap(map, internalConfig.root) : map;
+	});
 
 	// Propagate external config changes → internalConfig.
 	//

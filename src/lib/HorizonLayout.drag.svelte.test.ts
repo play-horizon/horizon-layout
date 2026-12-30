@@ -268,6 +268,7 @@ describe('dragging a tab', () => {
 		const source = within(container).getByRole('tab', { name: 'Title of b' });
 		await fireEvent.dragStart(source, { dataTransfer: fakeDataTransfer() });
 		await nextFrame();
+		flushSync();
 		const zone = groups(container)[1]!.querySelector(
 			'.horizon-layout-tabgroup__tab-drop-zone--end'
 		)!;
