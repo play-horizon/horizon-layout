@@ -17,7 +17,8 @@ A HorizonLayout for the component tests: one view per id, titled "Title of <id>"
 		maxDepth,
 		disableDragAndDrop,
 		showSplitRatio,
-		skipValidation
+		skipValidation,
+		onTabDragOut
 	}: {
 		/** The layout, bound both ways. */
 		config: LayoutConfig;
@@ -35,6 +36,8 @@ A HorizonLayout for the component tests: one view per id, titled "Title of <id>"
 		showSplitRatio?: boolean;
 		/** Passed to HorizonLayout; its default when undefined. */
 		skipValidation?: boolean;
+		/** Passed to HorizonLayout. */
+		onTabDragOut?: (id: Id, event: DragEvent) => void;
 	} = $props();
 
 	function body(id: Id) {
@@ -69,6 +72,7 @@ A HorizonLayout for the component tests: one view per id, titled "Title of <id>"
 		{disableDragAndDrop}
 		{showSplitRatio}
 		{skipValidation}
+		{onTabDragOut}
 	/>
 {:else}
 	<HorizonLayout
@@ -80,5 +84,6 @@ A HorizonLayout for the component tests: one view per id, titled "Title of <id>"
 		{disableDragAndDrop}
 		{showSplitRatio}
 		{skipValidation}
+		{onTabDragOut}
 	/>
 {/if}

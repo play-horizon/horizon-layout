@@ -55,6 +55,7 @@ group.
 	import { moveFloatingGroup, resizeFloatingGroup } from './floating.ts';
 	import { englishTranslations } from './translations.ts';
 	import { mirrorPage } from './popout-mirror.ts';
+	import { trackDragExit, type DragExit } from './drag-exit.ts';
 
 	interface Popout {
 		window: Window;
@@ -90,6 +91,7 @@ group.
 		formatRatioForAria = (ratio: number) => Number((ratio * 100).toFixed(2)),
 		onPopoutClose,
 		onPopoutBlocked,
+		onTabDragOut,
 		baseClass = 'horizon-layout',
 		skipValidation = false
 	}: {
@@ -147,6 +149,15 @@ group.
 		 * moved into the main layout.
 		 */
 		onPopoutBlocked?: (id: Id) => void;
+		/**
+		 * Called when the user lets a dragged tab go outside the window it is in, with the event that
+		 * ended the drag: a place to open the view in a window of its own (`popouts`). The tab is back
+		 * where it was, and the bound config says so, when it is called. The event's position is the
+		 * last one inside the window on Wayland. Its `dropEffect` can be `move` whether or not
+		 * something outside took the tab, and the browser doesn't tell a tab let go from a drag
+		 * cancelled with Escape while the pointer is out there: both call it.
+		 */
+		onTabDragOut?: (viewId: Id, event: DragEvent) => void;
 		/** Root CSS class applied to the layout element and used as a BEM prefix. */
 		baseClass?: string;
 		/**
@@ -863,8 +874,14 @@ group.
 	}
 
 	// The browser drag of a tab in progress, from its dragstart to its end: the element it started
-	// from, and the frame that takes the tab out of its group until that frame has run.
-	let tabDrag: { source: EventTarget; startFrame: number | null } | null = null;
+	// from, what tells whether it ends outside its window, and the frame that takes the tab out of its
+	// group until that frame has run.
+	interface TabDrag {
+		source: HTMLElement;
+		exit: DragExit;
+		startFrame: number | null;
+	}
+	let tabDrag: TabDrag | null = null;
 
 	// The data type a tab drag carries, with the view id.
 	const TAB_DRAG_TYPE = 'application/x-horizon-layout-tab';
@@ -890,14 +907,15 @@ group.
 
 		// The source element too: once the tab leaves its group, its element leaves the document,
 		// and the dragend fired at it no longer reaches the window.
-		const source = event.target!;
+		const source = event.target as HTMLElement;
 		source.addEventListener('dragend', endTabDrag);
 		window.addEventListener('dragend', endTabDrag);
 		window.addEventListener('drop', endTabDrag);
 
 		// Browsers cancel a drag whose source changes during its dragstart, so the tab leaves its
 		// group in the next frame.
-		const drag: { source: EventTarget; startFrame: number | null } = { source, startFrame: null };
+		const exit = trackDragExit(source.ownerDocument.defaultView ?? window);
+		const drag: TabDrag = { source, exit, startFrame: null };
 		drag.startFrame = requestAnimationFrame(() => {
 			drag.startFrame = null;
 			takeDraggedTab(tabGroup, tabId);
@@ -930,9 +948,13 @@ group.
 
 	// Ends the browser drag of a tab, at its drop or at its dragend (dropped elsewhere, or
 	// cancelled), and applies the drop.
-	function endTabDrag() {
+	function endTabDrag(event?: DragEvent) {
+		const isOutside = event && tabDrag?.exit.isOutside(event);
 		stopTabDrag();
+		const draggedOut = isOutside && !dragData?.hover ? dragData?.tabId : undefined;
 		onDrop();
+		if (draggedOut !== undefined && event)
+			void tick().then(() => onTabDragOut?.(draggedOut, event));
 	}
 
 	// Stops listening for the end of the browser drag of a tab, and cancels its start if that
@@ -942,6 +964,7 @@ group.
 		tabDrag.source.removeEventListener('dragend', endTabDrag);
 		window.removeEventListener('dragend', endTabDrag);
 		window.removeEventListener('drop', endTabDrag);
+		tabDrag.exit.stop();
 		if (tabDrag.startFrame !== null) cancelAnimationFrame(tabDrag.startFrame);
 		tabDrag = null;
 	}
