@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRawSnippet, flushSync } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import ContextHarness from '../test/ContextHarness.svelte';
 import HorizonLayout from './HorizonLayout.svelte';
 import type { Id, LayoutConfig, TabGroupConfig, View } from './types.ts';
@@ -84,6 +84,75 @@ describe('popouts', () => {
 
 		expect(open).toHaveBeenCalledTimes(1);
 		expect(popup.document.title).toBe('Title of b');
+		expect(popup.document.body.textContent).toContain('Body of b');
+	});
+
+	it.each([
+		{ type: '', answer: 'load' },
+		{ type: '', answer: 'error' },
+		{ type: 'text/css; charset=utf-8', answer: 'load' }
+	])(
+		"show their view once the page's stylesheets have answered there ($answer, '$type')",
+		async ({ type, answer }) => {
+			const link = document.createElement('link');
+			link.rel = 'stylesheet';
+			link.type = type;
+			link.setAttribute('href', 'https://example.test/theme.css');
+			document.head.append(link);
+			onTestFinished(() => link.remove());
+			const popup = new FakePopup();
+			stubOpen(popup);
+			renderLayout({ root: { tabs: ['a'], activeTabIndex: 0 }, popouts: ['b'] });
+
+			await settle();
+			expect(popup.document.body.textContent).not.toContain('Body of b');
+
+			popup.document.querySelector('link')!.dispatchEvent(new Event(answer));
+			await settle();
+			expect(popup.document.body.textContent).toContain('Body of b');
+		}
+	);
+
+	it.each([
+		{ type: '', css: '@import url(https://example.test/theme.css);', waits: true },
+		{ type: '', css: 'body { margin: 0; }', waits: false },
+		{ type: 'text/tailwindcss', css: '@import "tailwindcss";', waits: false }
+	])(
+		'wait for what a <style> imports, and for no other one ($css)',
+		async ({ type, css, waits }) => {
+			const style = document.createElement('style');
+			style.type = type;
+			style.textContent = css;
+			document.head.append(style);
+			onTestFinished(() => style.remove());
+			const popup = new FakePopup();
+			stubOpen(popup);
+			renderLayout({ root: { tabs: ['a'], activeTabIndex: 0 }, popouts: ['b'] });
+
+			await settle();
+			expect(popup.document.body.textContent.includes('Body of b')).toBe(!waits);
+
+			const copy = [...popup.document.querySelectorAll('style')].find((s) => s.textContent === css);
+			copy!.dispatchEvent(new Event('load'));
+			await settle();
+			expect(popup.document.body.textContent).toContain('Body of b');
+		}
+	);
+
+	it('show their view after a second when a stylesheet never answers', async () => {
+		vi.useFakeTimers();
+		const link = document.createElement('link');
+		link.rel = 'stylesheet';
+		link.setAttribute('href', 'https://example.test/theme.css');
+		document.head.append(link);
+		onTestFinished(() => link.remove());
+		const popup = new FakePopup();
+		stubOpen(popup);
+		renderLayout({ root: { tabs: ['a'], activeTabIndex: 0 }, popouts: ['b'] });
+
+		await vi.advanceTimersByTimeAsync(999);
+		expect(popup.document.body.textContent).not.toContain('Body of b');
+		await vi.advanceTimersByTimeAsync(1);
 		expect(popup.document.body.textContent).toContain('Body of b');
 	});
 

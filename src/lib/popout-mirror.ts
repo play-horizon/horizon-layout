@@ -6,7 +6,7 @@
  * their inline style), and the font size set inline on `<html>`, which every `rem` is a multiple of.
  * `MutationObserver`s on the page bring in what is added, changed or removed after the window
  * opened. Internal to HorizonLayout, which mirrors each popout it opens and stops when the popout
- * closes.
+ * closes, and to PopoutContent, which shows its view once the copied stylesheets have loaded.
  * @module
  */
 
@@ -101,6 +101,42 @@ export function mirrorPage(source: Document, target: Document): () => void {
 		styleObserver.disconnect();
 		themeObserver.disconnect();
 	};
+}
+
+/** How long a window waits for its stylesheets, so that one that never answers can't leave it empty. */
+const STYLESHEETS_WAIT_MS = 1000;
+
+/**
+ * Resolves once the stylesheets of `target`, just copied there, have loaded or failed, or after a
+ * second: its links, and the `<style>` elements that import others. Nothing when none is loading:
+ * any other `<style>` applies as soon as it is added, or never when its type isn't CSS.
+ */
+export function stylesheetsLoaded(target: Document): Promise<unknown> | undefined {
+	const loading = [
+		...target.querySelectorAll<HTMLLinkElement | HTMLStyleElement>(
+			'link[rel~="stylesheet"]:not([disabled]), style'
+		)
+	].filter((style) =>
+		style.localName === 'link'
+			? !style.sheet
+			: ['', 'text/css'].includes(style.type.toLowerCase()) && style.textContent.includes('@import')
+	);
+	if (loading.length === 0) return undefined;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const waited = new Promise((resolve) => {
+		timer = setTimeout(resolve, STYLESHEETS_WAIT_MS);
+	});
+	return Promise.race([Promise.all(loading.map(settled)), waited]).finally(() => {
+		clearTimeout(timer);
+	});
+}
+
+/** Resolves once `style` has loaded or failed. */
+function settled(style: HTMLLinkElement | HTMLStyleElement): Promise<unknown> {
+	return new Promise((resolve) => {
+		style.addEventListener('load', resolve, { once: true });
+		style.addEventListener('error', resolve, { once: true });
+	});
 }
 
 function copyOf(style: StyleElement): StyleElement {
