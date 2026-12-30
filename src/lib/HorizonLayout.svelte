@@ -966,7 +966,9 @@ group.
 
 	// Ends the browser drag of a tab, at its drop or at its dragend (dropped elsewhere, or
 	// cancelled), and applies the drop.
-	function endTabDrag(event?: DragEvent) {
+	// Here and in `openPopout`, a default and no `event?`: Svelte 5.35.0 and 5.35.1 leave the `?` of
+	// a component's optional parameters in the JavaScript they write, which then doesn't parse.
+	function endTabDrag(event: DragEvent | null = null) {
 		const isOutside = event && tabDrag?.exit.isOutside(event);
 		stopTabDrag();
 		const draggedOut = isOutside && !dragData?.isDropped ? dragData?.tabId : undefined;
@@ -1167,12 +1169,12 @@ group.
 
 	// Opens the popout window of `id`, or records it as blocked (since `blockedSince` when it
 	// already was) when the browser refuses the window.
-	function openPopout(id: Id, view: View, blockedSince?: number) {
+	function openPopout(id: Id, view: View, blockedSince = Date.now()) {
 		if (popouts.has(id) || pendingPopouts.has(id)) return;
 
 		const popoutWindow = window.open('', '_blank');
 		if (!popoutWindow) {
-			pendingPopouts.set(id, blockedSince ?? Date.now());
+			pendingPopouts.set(id, blockedSince);
 			return;
 		}
 
