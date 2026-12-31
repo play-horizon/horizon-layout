@@ -81,6 +81,12 @@ with provenance (trusted publishing, no stored token), then tags the commit and 
 release. A version that already has a tag publishes nothing. Once CI passes on `main`, the demo is
 deployed to [GitHub Pages](https://play-horizon.github.io/horizon-layout).
 
+Merge nothing else until the release's tag exists: GitHub lets no workflow tag a commit whose
+workflows differ from `main`'s. When one of these jobs fails, run the failed jobs of that run again.
+The built package is kept for a day: if the publication to npm failed longer ago than that, run all
+the jobs again. If npm holds the version and the tag still can't be made, create the release by hand:
+`gh release create v<version> --target <commit> --generate-notes`.
+
 ## Daily checks
 
 Two scheduled workflows run every day on `main` (and on demand from the Actions tab). Both read

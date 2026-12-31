@@ -47,19 +47,21 @@ jobs:
       - name: Build
         run: pnpm run build
 
-  # The release is split in two jobs, so the npm credential (the OIDC token of trusted
-  # publishing, which `id-token: write` lets any step of its job mint) never sits in a job that
-  # installs dependencies and runs their scripts: `package` builds the tarball without it, and
-  # `publish` publishes that tarball, with no install and no script run.
+  # The release is split in three jobs. The npm credential (the OIDC token of trusted publishing,
+  # which `id-token: write` lets any step of its job mint) never sits in a job that installs
+  # dependencies and runs their scripts: `package` builds the tarball without it, from nothing
+  # cached, and `publish` publishes that tarball, with no install and no script run. `release` can
+  # be run again alone, since npm refuses a version it already holds.
   package:
     name: Build the package
     runs-on: ubuntu-latest
     needs: [check]
     if: github.ref == 'refs/heads/main'
+    cache-mode: none
     outputs:
       version: ${{ steps.version.outputs.value }}
       node: ${{ steps.version.outputs.node }}
-      released: ${{ steps.tag_exists.outputs.exists }}
+      released: ${{ steps.release_tag.outputs.exists }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,48 +75,52 @@ jobs:
           echo "value=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
           echo "node=$(cat .node-version)" >> $GITHUB_OUTPUT
 
+      # The assignment stops the job when the tags can't be read: a released version would pass for
+      # a new one.
       - name: Check if tag exists
-        id: tag_exists
+        id: release_tag
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
         run: |
-          if git ls-remote --tags origin "v${{ steps.version.outputs.value }}" | grep -q .; then
+          tag=$(git ls-remote origin "refs/tags/v$VERSION")
+          if [ -n "$tag" ]; then
             echo "exists=true" >> $GITHUB_OUTPUT
           else
             echo "exists=false" >> $GITHUB_OUTPUT
           fi
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: steps.tag_exists.outputs.exists == 'false'
+        if: steps.release_tag.outputs.exists == 'false'
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: steps.tag_exists.outputs.exists == 'false'
+        if: steps.release_tag.outputs.exists == 'false'
         with:
           node-version-file: .node-version
-          cache: pnpm
 
       - name: Install dependencies
-        if: steps.tag_exists.outputs.exists == 'false'
+        if: steps.release_tag.outputs.exists == 'false'
         run: pnpm install --frozen-lockfile
 
       # Runs `prepack` (svelte-package and publint), as a publish of the folder would.
       - name: Pack
-        if: steps.tag_exists.outputs.exists == 'false'
-        run: pnpm pack --pack-destination package
+        if: steps.release_tag.outputs.exists == 'false'
+        run: pnpm pack --out package/package.tgz
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.tag_exists.outputs.exists == 'false'
+        if: steps.release_tag.outputs.exists == 'false'
         with:
           name: package
-          path: package/horizon-layout-${{ steps.version.outputs.value }}.tgz
+          path: package/package.tgz
           if-no-files-found: error
           retention-days: 1
 
   publish:
-    name: Publish & release
+    name: Publish to npm
     runs-on: ubuntu-latest
     needs: [package]
     if: needs.package.outputs.released == 'false'
+    cache-mode: none
     permissions:
-      contents: write
       id-token: write
 
     steps:
@@ -129,16 +135,26 @@ jobs:
           node-version: ${{ needs.package.outputs.node }}
           registry-url: 'https://registry.npmjs.org'
 
-      # Publish before tagging: the tag marks the version as released, so a failed publish
-      # must leave no tag behind, or the next run would skip it. The path starts with `./`, as
-      # npm reads `package/<file>` as a GitHub repository (`<owner>/<repo>`).
+      # The path starts with `./`, as npm reads `package/<file>` as a GitHub repository
+      # (`<owner>/<repo>`).
       - name: Publish to npm
-        run: npm publish "./package/horizon-layout-${{ needs.package.outputs.version }}.tgz" --provenance --ignore-scripts
+        run: npm publish ./package/package.tgz --provenance --ignore-scripts
 
+  # After npm: the tag marks the version as released, so a failed publish must leave none behind, or
+  # the next run would skip it.
+  release:
+    name: Tag & release
+    runs-on: ubuntu-latest
+    needs: [package, publish]
+    cache-mode: none
+    permissions:
+      contents: write
+
+    steps:
       - name: Create GitHub release
         run: >-
-          gh release create "v${{ needs.package.outputs.version }}"
-          --repo "${{ github.repository }}" --target "${{ github.sha }}"
-          --generate-notes --title "v${{ needs.package.outputs.version }}"
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --generate-notes --title "v$VERSION"
         env:
+          VERSION: ${{ needs.package.outputs.version }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
