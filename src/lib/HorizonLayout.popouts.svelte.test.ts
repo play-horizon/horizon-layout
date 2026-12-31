@@ -285,6 +285,27 @@ describe('popouts', () => {
 		expect(open).toHaveBeenCalledTimes(1);
 	});
 
+	it('stay in a window whose unload may still be cancelled, until it is hidden', async () => {
+		const popup = new FakePopup();
+		stubOpen(popup);
+		const onPopoutClose = vi.fn();
+		const { state } = renderLayout(
+			{ root: { tabs: ['a'], activeTabIndex: 0 }, popouts: ['b'] },
+			{ onPopoutClose }
+		);
+
+		popup.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+		await settle();
+		expect(state.config.popouts).toEqual(['b']);
+		expect(popup.document.body.childElementCount).toBeGreaterThan(0);
+		expect(onPopoutClose).not.toHaveBeenCalled();
+
+		popup.dispatchEvent(new Event('pagehide'));
+		await settle();
+		expect(state.config.popouts).toBeUndefined();
+		expect(onPopoutClose).toHaveBeenCalledExactlyOnceWith('b');
+	});
+
 	it('close their window when the page is hidden, not when its unload may still be cancelled', () => {
 		const popup = new FakePopup();
 		stubOpen(popup);

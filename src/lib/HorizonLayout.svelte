@@ -1158,7 +1158,6 @@ group.
 		popouts.delete(id);
 		popout.stopMirroring();
 		popout.window.removeEventListener('pagehide', popout.handleClose);
-		popout.window.removeEventListener('beforeunload', popout.handleClose);
 
 		void unmount(popout.mountedContent);
 
@@ -1210,8 +1209,8 @@ group.
 		};
 
 		popouts.set(id, { window: popoutWindow, mountedContent, handleClose, stopMirroring });
+		// Not at its beforeunload, which the view can still cancel to keep the window open.
 		popoutWindow.addEventListener('pagehide', handleClose);
-		popoutWindow.addEventListener('beforeunload', handleClose);
 	}
 </script>
 
